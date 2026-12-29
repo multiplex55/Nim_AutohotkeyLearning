@@ -75,9 +75,14 @@ proc checkMouseCoordinates(window, edit: HWND) =
     rejected = true
   doAssert rejected, "Client mapping must reject an invalid target window"
 
-proc checkWindowControls(window: HWND; pid: int) =
+proc checkWindowControls(window: HWND; pid: int; title: string) =
   let owned = findWindowByProcessId(pid)
   doAssert owned.isSome and owned.get.handle == window, "PID lookup must return the fixture"
+  let foundByTitle = findWindowByTitle(title)
+  doAssert foundByTitle.isSome and foundByTitle.get.handle == window
+  doAssert findWindowByTitle(title & '\0').isNone, "Title lookup must match the full title"
+  let waited = winWait(title, startupTimeout)
+  doAssert waited.isSome and waited.get.handle == window, "Title wait must return the fixture"
   # A concurrent fixture may be the first visible match for the shared class.
   doAssert findWindowByClass(fixtureClass).isSome, "Class lookup must find a visible fixture"
   doAssert findWindowByClass(fixtureClass & '\0').isNone, "Class lookup must match the full name"
@@ -89,6 +94,7 @@ proc checkWindowControls(window: HWND; pid: int) =
 
   doAssert setWindowVisible(window, false), "Could not hide the fixture"
   doAssert IsWindowVisible(window) == 0 and findWindowByProcessId(pid).isNone
+  doAssert winWait(title, initDuration()).isNone, "A zero-timeout title wait must miss the hidden fixture"
   doAssert setWindowVisible(window, true), "Could not show the fixture"
   doAssert IsWindowVisible(window) != 0
 
@@ -96,6 +102,25 @@ proc checkWindowControls(window: HWND; pid: int) =
   doAssert (GetWindowLongW(window, GWL_EXSTYLE) and WS_EX_TOPMOST) != 0
   doAssert setWindowTopmost(window, false), "Could not clear the fixture topmost state"
   doAssert (GetWindowLongW(window, GWL_EXSTYLE) and WS_EX_TOPMOST) == 0
+
+proc checkWindowGeometry(window: HWND; pid: int) =
+  doAssert windowProcess(window) == DWORD(pid), "Geometry checks require the owned fixture"
+  doAssert setWindowVisible(window, false) and IsWindowVisible(window) == 0,
+    "Geometry checks must hide the owned fixture before moving it"
+  var original: RECT
+  doAssert GetWindowRect(window, addr original) != 0, "Could not read the fixture's initial geometry"
+  let x = int(original.left) + 16
+  let y = int(original.top) + 12
+  let width = int(original.right) - int(original.left) + 24
+  let height = int(original.bottom) - int(original.top) + 16
+  doAssert moveResizeWindow(window, x, y, width, height), "Could not move and resize the fixture"
+
+  var actual: RECT
+  doAssert GetWindowRect(window, addr actual) != 0, "Could not read the updated fixture geometry"
+  doAssert int(actual.left) == x and int(actual.top) == y and
+    int(actual.right) - int(actual.left) == width and int(actual.bottom) - int(actual.top) == height,
+    "Native window geometry must match the requested position and dimensions"
+  doAssert IsWindowVisible(window) == 0, "Moving and resizing must leave the fixture hidden"
 
 proc checkWindowOpacity(window: HWND) =
   var rejected = false
@@ -165,13 +190,14 @@ proc checkFixture(executable: string) =
 
   let pid = child.processID
   let className = newWideCString(fixtureClass)
-  let title = newWideCString("NimAHK native fixture " & $pid)
+  let title = "NimAHK native fixture " & $pid
+  let wideTitle = newWideCString(title)
   var window: HWND
   let ready = waitUntil(proc(): bool =
     let status = child.peekExitCode()
     if status != -1:
       raise newException(IOError, "Fixture exited during startup with status " & $status)
-    let candidate = FindWindowW(className, title)
+    let candidate = FindWindowW(className, wideTitle)
     if candidate == 0 or windowProcess(candidate) != DWORD(pid) or
         IsWindowVisible(candidate) == 0:
       return false
@@ -194,8 +220,9 @@ proc checkFixture(executable: string) =
     raise newException(IOError, "Fixture window disappeared before window control checks")
   checkEditText(window, edit, pid)
   checkMouseCoordinates(window, edit)
-  checkWindowControls(window, pid)
+  checkWindowControls(window, pid, title)
   checkWindowOpacity(window)
+  checkWindowGeometry(window, pid)
 
   if not child.running or windowProcess(window) != DWORD(pid):
     raise newException(IOError, "Fixture window disappeared before shutdown")
@@ -211,7 +238,7 @@ proc checkFixture(executable: string) =
     raise newException(IOError, "Fixture did not exit after WM_CLOSE")
   if status != 0:
     raise newException(IOError, "Fixture exited with status " & $status)
-  echo "Verified fixture readiness, Unicode edit text, coordinates, window controls, opacity, and WM_CLOSE shutdown"
+  echo "Verified fixture discovery, Unicode edit text, coordinates, window controls, opacity, move and resize, and WM_CLOSE shutdown"
 
 when isMainModule:
   if paramCount() != 1:

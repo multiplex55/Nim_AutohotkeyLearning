@@ -127,3 +127,17 @@ The owned GUI harness verified Unicode state, typed control callbacks and cleanu
 The corrected tray example compiled and ran its usage path (exit 0, 5761 ms). Explorer registration, notifications and menus remain pending on an isolated desktop. The COM Dictionary harness compiled and verified properties, methods, Unicode and cleanup (exit 0, 5925 ms), and the optional in-memory XML check verified object results and release (exit 0, 24 ms). The Office example ran usage only (exit 0, 6171 ms).
 
 M2-B nimble install --offline -y exited 0 in 1944 ms. An external release COM fixture compiled using installed paths only (exit 0, 6335 ms) and reran both native checks (exit 0, 83 ms). The 311046-byte executable listed KERNEL32.dll and msvcrt.dll in the static import table. No Office or clean-host run was attempted.
+
+## M2-C · functional acceptance for geometry, remap and timers
+
+The extended native window harness built in 3441 ms and passed in 157 ms. It verified exact-title lookup, bounded waits, and native move/resize against its hidden PID-owned target while preserving the existing Edit, opacity and coordinate assertions.
+
+The remap harness built in 4631 ms and passed in 82 ms. It checked actual hook installation, duplicate rejection, repeated close and reopening on a verified private non-input desktop. It generated no input. Hook-triggered delivery and source/destination behavior remain pending.
+
+The combined timer/hotkey harness built with -d:nimahkHotkeyTestSeam in 5520 ms and passed in 258 ms. It verified public timer progress, cancellation and exact posted callback count under sustained bounded queue traffic. It did not generate OS hotkey input.
+
+File-dialog cancellation was left pending. Common Item Dialog can choose a persisted folder under the existing Shell profile, which is shared even on a new desktop. No file dialog was opened. The previously verified private MessageBox case is unaffected. A disposable profile or guest with synthetic folders is needed for a safe file-dialog run.
+
+Filewatch and registry fixtures compiled in 5202 ms and 5057 ms. Their usage-only examples compiled in 4991 ms and 4421 ms, then printed usage. The filewatch fixture verified recursive Unicode create, modify, rename and delete, timeout and close (exit 0, 115 ms). The first volatile registry run was denied opening the fixture parent under the sandbox. With the desktop account the fixture verified Unicode REG_SZ, full DWORD, absent and empty default values and exact ephemeral cleanup (exit 0, 16 ms). It did not inspect unrelated keys.
+
+M2-C nimble install --offline -y exited 0 in 1753 ms. Both standalone release fixtures were rebuilt in a fresh TEMP directory using installed-only imports. Filewatch build and run exited 0 in 5802 ms and 137 ms. Registry build and run exited 0 in 5066 ms and 92 ms. Clean-host deployment remains pending.

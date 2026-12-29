@@ -154,3 +154,15 @@ Import `nimahk/tray`. `openTrayIcon(tooltip, onEvent, image)` creates a Unicode 
 ## Scoped COM Automation
 
 Import `nimahk/com`. `openComSession()` initializes a single-threaded apartment on the calling thread. `createAutomation(session, progId)` activates a registered local Automation server. `call`, `getProperty`, and `setProperty` operate on primitive `ComValue` values. `callObject` and `getObject` return tracked Automation object handles. Perform calls and cleanup on the owner thread. Close individual objects when finished and close the session to release any remaining objects and balance COM initialization. Server calls are synchronous and can block. Reentrant operations on the same session raise `ValueError`, and HRESULT failures raise `ComError`. [Office Automation example](../examples/com_office.nim)
+
+## Directory change notifications
+
+Import `nimahk/filewatch`. `watchDirectory(path, recursive = false)` watches an explicit directory for name and last-write changes. `waitForChanges(watch, timeout)` returns an optional `FileChangeBatch` with Unicode paths relative to the watched directory. A zero timeout polls once. A timeout returns `none` and leaves the pending request armed. Windows can coalesce notifications. Rename records are separate and may span batches. Rebuild your directory snapshot when `rescanRequired` is true.
+
+Serialize operations on each watch. `close(watch)` cancels and drains pending I/O before releasing handles. Cleanup can block while the filesystem acknowledges cancellation. [Directory watch example](../examples/filewatch.nim)
+
+## Current-user registry values
+
+Import `nimahk/registry`. `readUserRegistryValue(path, name)` returns an optional `RegistryValue` for an existing path relative to `HKEY_CURRENT_USER`. A missing key or value returns `none`. Use an empty name for the default value. `RegistryValue` supports `REG_SZ` as UTF-8 and `REG_DWORD` as `uint32`. Both have `registryValue(...)` constructors.
+
+`writeUserRegistryValue(path, name, value)` replaces one value in an existing key. The caller's registry view and access permissions apply. Reads reject malformed or unsupported types and values above 1 MiB, and retry at most three times when a value grows. String writes require valid UTF-8 without embedded NUL and must fit the 1 MiB limit. [Registry read example](../examples/registry.nim)

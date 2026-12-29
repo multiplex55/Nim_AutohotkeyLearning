@@ -59,3 +59,7 @@ Added selective classic Unicode Edit operations, scoped UIA selection and Invoke
 ## M2-B · native GUI, images, tray, dialogs and COM
 
 Added selective native GUI controls and events, bounded RGB image matching and owned-window capture, notification-area APIs and scoped STA COM Automation. The owned GUI and image harnesses passed, and the independent private desktop verified MessageBox Yes and Cancel. Dictionary and XML Automation passed in both source and installed release consumers. File dialog interaction, Explorer/tray presentation, actual Office Automation, global input delivery, isolated clipboard and clean-host deployment remain pending. VirtualBox inventory found no accessible disposable guest.
+
+## M2-C · runtime coverage and explicit Windows resources
+
+Exact-title lookup, waits and move/resize passed on the owned window. The verified non-input desktop exercised remapper installation and cleanup without sending input. Public timers progressed with controlled hotkey queue traffic. Added and verified selective file watching and explicit HKCU reads/writes using fresh disposable data and external installed release consumers. Actual input delivery, global hotstrings, clipboard isolation, file dialogs under a synthetic profile, Shell tray interactions, Office and clean-host deployment remain open.
