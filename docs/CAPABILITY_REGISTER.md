@@ -53,3 +53,12 @@ The legacy scheduler and logger now live in nimahk/timers and nimahk/logging wit
 | Global hotkeys | `nimahk/hotkeys` provides an owner-thread runtime with registration, removal and bounded polling. | `examples/hotkeys.nim` compiled. `check_hotkeys.nim` verified native registration, duplicate rejection, removal and cleanup. OS-triggered callback dispatch remains open. |
 | Processes | `nimahk/processes` provides Unicode snapshots and handle-owned child launch, waits and termination. | `examples/processes.nim` compiled. Its self-test verified snapshots, arguments, wait timeouts and owned-child termination. |
 | Windows | `nimahk/windows` adds exact class and PID lookup, visibility and topmost controls. | `examples/windows.nim` compiled. `check_native_window.nim` verified lookup, visibility, topmost changes and shutdown on the disposable window. |
+
+## M1-E · mouse, lifecycle and clipboard changes
+
+| Family | Public implementation | Verification |
+| --- | --- | --- |
+| Mouse | `nimahk/mouse` maps signed screen, window and client points and exposes checked cursor, button, wheel and drag operations. | The no-argument example compiled. The desktop-account cursor read and owned-window coordinate fixture passed. Native motion and button or wheel delivery remain open. |
+| Lifecycle | `nimahk/lifecycle` provides a session-local, handle-owned single-instance reservation with explicit release. | `examples/lifecycle.nim --self-test` passed exclusion and reacquisition across the parent and disposable child. |
+| Clipboard | `nimahk/clipboard` adds clear, opaque sequence snapshots and a bounded change wait. | The example and private-station fixture compiled. Native read, write, clear and change detection remain pending because private station creation is denied on this host. |
+| Keyboard | Existing Unicode and chord API, with a compile-defined simulated sender for verification. | All eleven cases passed, including UTF-16 surrogate ordering, partial chord and text cleanup, and cleanup error reporting. Actual delivery and cleanup after a Windows short send remain pending. |

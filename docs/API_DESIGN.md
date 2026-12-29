@@ -28,7 +28,9 @@ Import `nimahk/clipboard` on Windows for synchronous UTF-8 text access. `getText
 
 `setText(text)` replaces the clipboard with validated Unicode text using a temporary message-only window. `setText(text, owner)` uses a live HWND on the calling thread. Embedded NUL and invalid owners raise `ValueError`. The write prepares memory before emptying the clipboard. A failure after emptying can leave it empty.
 
-Both operations accept a `Duration` timeout for opening a contended clipboard. The default is 250 ms and expiry raises `ClipboardTimeoutError`, an `OSError` subtype. A zero timeout tries once. See [clipboard example](../examples/clipboard.nim).
+`clear()` empties all clipboard formats using a temporary message-only window. `clear(owner)` uses a live HWND on the calling thread. Read, write and clear accept a `Duration` timeout for opening a contended clipboard. The default is 250 ms and expiry raises `ClipboardTimeoutError`, an `OSError` subtype. A zero timeout tries once.
+
+`clipboardSequence()` captures an opaque sequence snapshot for the current window station. `waitForChange(since, timeout)` polls for a different sequence and returns `Option[ClipboardSequence]`. The default wait is 250 ms and a zero timeout checks once. Use snapshots from the same station. Polling never opens the clipboard or pumps messages. Windows can return sequence zero if access is unavailable. [Clipboard example](../examples/clipboard.nim)
 
 ## Keyboard input
 
@@ -59,3 +61,17 @@ Import `nimahk/processes`. `listProcesses()` returns a snapshot of numeric PIDs 
 `nimahk/windows` also offers `findWindowByClass(className)` and `findWindowByProcessId(pid)`. Both return the first matching visible top-level window, including untitled windows. Class matching is exact and case sensitive. A PID lookup is a snapshot, and both PIDs and window handles can be reused.
 
 `setWindowVisible(hwnd, visible)` and `setWindowTopmost(hwnd, topmost)` report Win32 success as a bool. Both leave position and size alone and request no activation. [Window example](../examples/windows.nim)
+
+## Mouse input and coordinates
+
+Import `nimahk/mouse`. `mapMousePoint(point, source, destination, sourceWindow, destinationWindow)` maps signed `MousePoint` values between `mouseScreen`, `mouseWindow` and `mouseClient`. Supply a live HWND for each window or client space. Coordinates follow the calling thread's DPI context. Window space uses the `GetWindowRect` origin, including invisible borders. Client space follows Win32 mirroring.
+
+- `cursorPosition(space = mouseScreen, hwnd = 0)` reads the global cursor. `moveMouse(point, space, hwnd)` and `moveMouseRelative(delta)` move it. Windows can constrain movement with `ClipCursor`. An HWND supplies coordinates only. Input follows the active desktop and cursor position.
+- `mouseDown(button)` requires a matching `mouseUp(button)`. `clickMouse(button)` sends a press and release at the cursor. `scrollMouse(vertical, horizontal)` accepts signed Win32 wheel units, with 120 units per detent. Positive deltas scroll up or right.
+- `dragMouse(start, finish, button, space, hwnd)` maps both points before pressing and moves once between them. Clicks and drags attempt release after failures. Another source of input can change the cursor while an operation is in progress. [Mouse example](../examples/mouse.nim)
+
+## Application lifecycle
+
+Import `nimahk/lifecycle`. `tryAcquireSingleInstance(name)` reserves a case-sensitive UTF-8 name in the current Windows session and returns `Option[SingleInstanceGuard]`. Keep the guard alive while your application owns the reservation. An existing mutex returns `none`. Windows failures, including permission failures and collisions with other object types, raise `OSError`.
+
+`close(guard)` releases the shared reservation handle. Nil and repeated calls have no effect. Synchronize access externally when sharing the guard across threads. The guard uses the lifetime of a named object for the reservation. It does not acquire a thread-owned mutex lock. [Lifecycle example](../examples/lifecycle.nim)

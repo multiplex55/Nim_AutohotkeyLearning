@@ -40,8 +40,12 @@ proc checkContention(desktop: HDESK) =
 
 proc checkText(desktop: HDESK) =
   const sample = "NimAHK clipboard 🦊 漢字"
+  let noWait = initDuration()
   doAssert getText().isNone
+  let initiallyEmpty = clipboardSequence()
+  doAssert waitForChange(initiallyEmpty, noWait).isNone
   setText(sample)
+  doAssert waitForChange(initiallyEmpty, noWait) == some(clipboardSequence())
   doAssert getText() == some(sample)
 
   let staticClass = newWideCString("STATIC")
@@ -57,6 +61,12 @@ proc checkText(desktop: HDESK) =
   except ValueError:
     rejectedOwner = true
   doAssert rejectedOwner, "Expected invalid owner rejection"
+  rejectedOwner = false
+  try:
+    clear(ClipboardOwner(0))
+  except ValueError:
+    rejectedOwner = true
+  doAssert rejectedOwner, "Expected invalid clear owner rejection"
   var rejectedNul = false
   try:
     setText("invalid\0text", owner)
@@ -69,6 +79,17 @@ proc checkText(desktop: HDESK) =
   doAssert getText() == some("")
   checkContention(desktop)
   doAssert getText() == some("")
+
+  let withEmptyText = clipboardSequence()
+  clear(owner)
+  doAssert waitForChange(withEmptyText, noWait) == some(clipboardSequence())
+  doAssert getText().isNone
+
+  setText(sample, owner)
+  let withText = clipboardSequence()
+  clear()
+  doAssert waitForChange(withText, noWait) == some(clipboardSequence())
+  doAssert getText().isNone
 
 proc runIsolated() =
   let originalStation = GetProcessWindowStation()
@@ -115,6 +136,6 @@ proc runIsolated() =
 when isMainModule:
   try:
     runIsolated()
-    echo "Verified Unicode clipboard text, write guards, and contention in a private window station"
+    echo "Verified clipboard text, sequence changes, clearing, owner guards, and contention in a private window station"
   except CatchableError as error:
     quit(error.msg)

@@ -39,3 +39,7 @@ The clipboard API and example passed source compilation and external installed-p
 ## M1-D · essential automation APIs
 
 Selective keyboard, hotkey and process modules landed alongside window class/PID discovery and visibility/topmost controls. Source examples, installed release imports, keyboard preflight, focused window regression and native process, window and hotkey lifecycle checks passed. The controlled hotkey queue fixture also verified dispatch, replacement and queue isolation without sending input. Native keystroke delivery, OS-triggered hotkey dispatch, private clipboard acceptance and clean-host deployment remain open. Continue Phase C with native-safe input work, mouse coordinate modes and application lifecycle, then the remaining hotkey and clipboard capabilities.
+
+## M1-E · mouse, lifecycle and clipboard updates
+
+Added selective mouse coordinate and input APIs, a session-local single-instance guard, and clipboard sequence waits and clear. Verified mouse coordinates against the owned native fixture and instance exclusion with a disposable child. Simulated keyboard recovery tests now cover all partial chord prefixes and Unicode packet ordering. Clipboard clear and change waits compiled in the private station harness. Native input delivery, actual OS hotkey triggers, clipboard checks in an isolated station, and clean-host deployment remain pending.

@@ -1,6 +1,7 @@
 ## Run with the separately built fixture executable on an isolated desktop.
 import std/[os, osproc]
 import winim/lean
+import nimahk/mouse
 import nimahk/waits
 import nimahk/windows
 
@@ -12,6 +13,52 @@ const
 
 proc windowProcess(window: HWND): DWORD =
   discard GetWindowThreadProcessId(window, addr result)
+
+proc checkMouseCoordinates(window, edit: HWND) =
+  let origin: MousePoint = (0, 0)
+  let sample: MousePoint = (3, 5)
+  var bounds: RECT
+  doAssert GetWindowRect(window, addr bounds) != 0
+  let windowOrigin: MousePoint = (int(bounds.left), int(bounds.top))
+  doAssert mapMousePoint(origin, mouseWindow, mouseScreen, window) == windowOrigin
+  doAssert mapMousePoint(windowOrigin, mouseScreen, mouseWindow,
+                         destinationWindow = window) == origin
+
+  var parentOrigin, editOrigin: POINT
+  doAssert ClientToScreen(window, addr parentOrigin) != 0
+  doAssert ClientToScreen(edit, addr editOrigin) != 0
+  doAssert mapMousePoint(origin, mouseClient, mouseScreen, window) ==
+    (int(parentOrigin.x), int(parentOrigin.y))
+  doAssert mapMousePoint(origin, mouseClient, mouseScreen, edit) ==
+    (int(editOrigin.x), int(editOrigin.y))
+
+  let screen = mapMousePoint(sample, mouseClient, mouseScreen, edit)
+  let client = mapMousePoint(sample, mouseClient, mouseClient, edit, window)
+  doAssert screen == (int(editOrigin.x) + sample.x, int(editOrigin.y) + sample.y)
+  doAssert client == (screen.x - int(parentOrigin.x), screen.y - int(parentOrigin.y))
+  doAssert mapMousePoint(screen, mouseScreen, mouseClient, destinationWindow = edit) == sample
+  doAssert mapMousePoint(client, mouseClient, mouseClient, window, edit) == sample
+  doAssert mapMousePoint((-10, -20), mouseScreen, mouseScreen) == (-10, -20)
+
+  if editOrigin.x != 0 or editOrigin.y != 0:
+    var limit: MousePoint
+    if editOrigin.y != 0:
+      limit.y = if editOrigin.y > 0: int(high(int32)) else: int(low(int32))
+    else:
+      limit.x = if editOrigin.x > 0: int(high(int32)) else: int(low(int32))
+    var overflowRejected = false
+    try:
+      discard mapMousePoint(limit, mouseClient, mouseScreen, edit)
+    except ValueError:
+      overflowRejected = true
+    doAssert overflowRejected, "Client mapping must reject coordinate overflow"
+
+  var rejected = false
+  try:
+    discard mapMousePoint(origin, mouseScreen, mouseClient)
+  except ValueError:
+    rejected = true
+  doAssert rejected, "Client mapping must reject an invalid target window"
 
 proc checkWindowControls(window: HWND; pid: int) =
   let owned = findWindowByProcessId(pid)
@@ -72,6 +119,7 @@ proc checkFixture(executable: string) =
 
   if not child.running or windowProcess(window) != DWORD(pid):
     raise newException(IOError, "Fixture window disappeared before window control checks")
+  checkMouseCoordinates(window, edit)
   checkWindowControls(window, pid)
 
   if not child.running or windowProcess(window) != DWORD(pid):
@@ -88,7 +136,7 @@ proc checkFixture(executable: string) =
     raise newException(IOError, "Fixture did not exit after WM_CLOSE")
   if status != 0:
     raise newException(IOError, "Fixture exited with status " & $status)
-  echo "Verified fixture readiness, Unicode edit control, window controls, and WM_CLOSE shutdown"
+  echo "Verified fixture readiness, Unicode edit control, coordinates, window controls, and WM_CLOSE shutdown"
 
 when isMainModule:
   if paramCount() != 1:

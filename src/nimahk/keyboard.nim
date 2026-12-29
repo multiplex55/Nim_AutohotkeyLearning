@@ -50,8 +50,32 @@ proc keyEvent(key: VirtualKey; released: bool): INPUT =
   if released:
     result.ki.dwFlags = result.ki.dwFlags or KEYEVENTF_KEYUP
 
-proc insert(events: var openArray[INPUT]): int =
-  int(SendInput(UINT(events.len), addr events[0], int32(sizeof(INPUT))))
+when defined(nimahkKeyboardTestSeam):
+  type
+    KeyboardTestSender* = proc(events: openArray[INPUT]): int {.closure.}
+    KeyboardTestKeyState* = proc(code: int32): bool {.closure.}
+
+  var keyboardTestSender: KeyboardTestSender
+  var keyboardTestKeyState: KeyboardTestKeyState
+
+  proc configureKeyboardTest*(sender: KeyboardTestSender;
+                              keyState: KeyboardTestKeyState = nil) =
+    keyboardTestSender = sender
+    keyboardTestKeyState = keyState
+
+  proc insert(events: var openArray[INPUT]): int =
+    if keyboardTestSender == nil:
+      raise newException(ValueError, "No keyboard test sender configured")
+    keyboardTestSender(events)
+
+  proc isHeld(code: WORD): bool =
+    keyboardTestKeyState != nil and keyboardTestKeyState(int32(code))
+else:
+  proc insert(events: var openArray[INPUT]): int =
+    int(SendInput(UINT(events.len), addr events[0], int32(sizeof(INPUT))))
+
+  template isHeld(code: WORD): bool =
+    GetAsyncKeyState(int32(code)) < 0
 
 proc raiseInputError(osCode: OSErrorCode; requested, inserted, failedReleases: int) =
   var error = newException(KeyboardInputError,
@@ -97,7 +121,7 @@ proc sendChord*(keys: openArray[VirtualKey]) =
     seen.incl(code)
     events[events.high - i] = keyEvent(key, true)
   for key in keys:
-    if GetAsyncKeyState(int32(key.code)) < 0:
+    if isHeld(key.code):
       raise newException(KeyboardInputError, "A chord key is already down")
 
   SetLastError(0)

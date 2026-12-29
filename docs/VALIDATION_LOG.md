@@ -75,3 +75,13 @@ The process example compiled (exit 0, 4888 ms). nimcache/processes-example.exe -
 The default non-injecting tests/test_win_integration.nim passed both cases (exit 0, 5413 ms). The controlled hotkey queue harness was compiled with -d:nimahkHotkeyTestSeam. Its first run reached the quit-preservation assertion and failed while retrieving WM_QUIT with a restricted filter. The revised fixture drained the disposable owner queue with bounded unfiltered peeks and still required the original quit code. The unchanged production poll passed registration and all queue assertions (build exit 0, 3019 ms, run exit 0, 124 ms). This is posted-message dispatch evidence, with OS-triggered delivery still pending.
 
 M1-D nimble install --offline -y exited 0 in 1723 ms. An external release consumer using only installed NimAHK and WinIM paths compiled and ran in 5597 ms with exit 0. It imported clipboard, hotkeys, keyboard, processes and windows and exercised non-mutating calls. The first consumer compile needed std/times imported for its Duration accessor. The 278550-byte executable's static import table listed KERNEL32.dll and msvcrt.dll. No clean-host deployment acceptance was attempted.
+
+## M1-E · application lifecycle, clipboard and keyboard recovery
+
+The lifecycle example compiled with nim c --path:src and installed WinIM (exit 0, 4725 ms). nimcache/lifecycle-example.exe --self-test verified session-local instance exclusion and release across a disposable parent and child (exit 0, 166 ms).
+
+The clipboard example compiled and printed usage with no arguments (exit 0, 3295 ms). The expanded private clipboard harness compiled (exit 0, 3285 ms). Its native checks remain pending because the M1-C station creation probe failed under both available accounts.
+
+The keyboard suite was compiled with -d:nimahkKeyboardTestSeam, which replaces the native send and key-state calls. After correcting reply sequence type inference, the build and all eleven tests passed (exit 0, 5991 ms). Evidence includes surrogate packet ordering, partial chord release order, failed cleanup reporting and odd Unicode sends. No real input was sent.
+
+The first mouse example build succeeded but its default cursor read failed in the sandbox with GetCursorPos access denied. The revised example prints usage by default (nim c -r, exit 0, 4134 ms) and supports an explicit --position read. The read passed under the desktop account with coordinates suppressed (exit 0, 15 ms). The extended native window harness compiled (exit 0, 4159 ms) and verified screen, window and client mapping, signed offsets, round trips and checked overflow on its owned window/control (exit 0, 179 ms). It did not move the mouse or inject input.
