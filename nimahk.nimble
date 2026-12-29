@@ -24,7 +24,7 @@ task lint, "Check the public modules and legacy runner":
   exec "nim check src/main.nim"
 
 task test, "Run non-injecting tests on Windows":
-  for name in ["cli_args", "waits", "window_target_state", "win_integration",
+  for name in ["cli_args", "waits", "timers", "window_target_state", "win_integration",
                "window_handles", "hotkey_setup", "uia"]:
     exec "nim c -r --path:src --nimcache:nimcache/test_" & name &
       " --out:nimcache/test_" & name & ".exe tests/test_" & name & ".nim"

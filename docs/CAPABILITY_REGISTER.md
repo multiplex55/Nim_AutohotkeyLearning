@@ -35,3 +35,7 @@ This source inventory describes the starting point at `de1644b`. Existing code, 
 | UIA | Legacy module restored name lookup and owned result cleanup | uia_getting_started.nim reads only | Root, missing name and point tests passed. Interactive patterns pending. |
 
 Nimble now includes all seven test modules. Legacy input tests and the mouse benchmark require an explicit compile flag and an isolated desktop. No fixture-backed injection evidence yet.
+
+## M1-B
+
+The legacy scheduler and logger now live in nimahk/timers and nimahk/logging with compatibility imports. examples/timers.nim ran to completion. Five timer tests cover callback scheduling, cancellation, exceptions and sequences. Logging remains legacy behavior with no new standalone coverage. Message-loop timing and idle CPU remain open.

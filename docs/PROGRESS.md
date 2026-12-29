@@ -13,3 +13,7 @@ Next work in order
 3. Complete the remaining Phase C families before broadening D and E. Maintain examples, reference, migration recipes, performance and deployment evidence throughout.
 
 The environment rejected the explorer and complex implementer model selections. A documentation worker completed the source register. Coordinator performed implementation and serial checks. No weekly allowance delta available.
+
+## M1-B · user-requested pause
+
+[Pause report](stalls/20261229T210217Z.md). M1-A was pushed and verified at 1791f17. Installed imports were verified for M1-A. Timers, sequences, cancellation and logging now have selective imports. The local Nimble install still reflects M1-A. Resume with the package and compatibility checks in the pause report, then the disposable fixture. No interactive injection has been validated.

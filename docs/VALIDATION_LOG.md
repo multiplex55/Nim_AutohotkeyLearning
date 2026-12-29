@@ -39,3 +39,9 @@ Debug builds used `nim c --path:src --hints:off --errorMax:3 --nimcache:nimcache
 
 Nimble initially failed writing its per-user nimblecache even with NIMBLE_DIR set. With cache access, `nimble check --offline` exited 0.
 With the same cache access, `nimble test --offline` exited 0. All 17 checks in seven modules passed, including isolated temporary target persistence.
+
+## M1-B · 2026-12-29
+
+M1-A `nimble install --offline -y` exited 0. A consumer under nimcache imported nimahk and nimahk/windows with explicit installed package and WinIM paths only. `nim c -d:release --hints:off --nimcache:consumer-cache consumer.nim` plus those paths exited 0 in 4971 ms clean and 2767 ms incremental. Execution exited 0. Size 263568 bytes. objdump -p listed KERNEL32.dll and msvcrt.dll. This is a local smoke test.
+
+M1-B used the debug command above with --path:src and installed dependency paths excluding the installed nimahk copy. Final runs exited 0. tests/test_timers.nim -r passed five checks in 4233 ms including build. examples/timers.nim built in 3572 ms and ran with output 3. tests/test_hotkey_setup.nim -r passed in 23772 ms including build. The complete suite last ran on M1-A.
