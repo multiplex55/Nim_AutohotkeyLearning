@@ -29,3 +29,33 @@ Import `nimahk/clipboard` on Windows for synchronous UTF-8 text access. `getText
 `setText(text)` replaces the clipboard with validated Unicode text using a temporary message-only window. `setText(text, owner)` uses a live HWND on the calling thread. Embedded NUL and invalid owners raise `ValueError`. The write prepares memory before emptying the clipboard. A failure after emptying can leave it empty.
 
 Both operations accept a `Duration` timeout for opening a contended clipboard. The default is 250 ms and expiry raises `ClipboardTimeoutError`, an `OSError` subtype. A zero timeout tries once. See [clipboard example](../examples/clipboard.nim).
+
+## Keyboard input
+
+Import `nimahk/keyboard` for input to the current foreground target. `sendText(text)` sends literal UTF-8 through Windows UTF-16 keyboard packets. The target must support those packets. Invalid UTF-8 and embedded NUL raise `ValueError` before sending events.
+
+- `virtualKey(code, extended = false)` constructs a `VirtualKey`. Generic modifier codes select the left variant. Use `extended = true` for keypad Enter or the named left and right modifier constants where appropriate.
+- `keyDown(key)` presses a key and requires a matching `keyUp(key)`. `tapKey(key)` sends one press and release. `sendChord(keys)` presses keys in order and releases them in reverse order. Chords reject duplicate keys and keys that are already held.
+- `KeyboardInputError` reports a short send with requested and inserted event counts and any failed cleanup releases. A short send may have delivered some input. Events carry `syntheticKeyboardMarker` in their Win32 extra information. Confirm the foreground target before sending and account for focus changes. [Keyboard example](../examples/keyboard.nim)
+
+## Global hotkeys
+
+Import `nimahk/hotkeys`. `newHotkeyRuntime()` creates a message-only window on the calling thread. Keep all runtime operations on that thread and call `close()` there before it exits.
+
+- `registerHotkey(modifiers, key, callback, noRepeat = true)` on the runtime returns a `HotkeyRegistration`. Supply a set of `HotkeyModifier` values and a Windows virtual-key code. Windows registration failures raise `OSError`.
+- `unregisterHotkey(registration)` returns false for an absent registration or a token from another runtime. `close()` unregisters all remaining hotkeys and destroys the message-only window.
+- `pollHotkeys(maxMessages = 32)` consumes up to that many queued hotkey messages for the runtime and returns the number of callbacks invoked. Use it as the consumer of these messages. Callbacks may change registrations and exceptions propagate. Nested polling of the same runtime returns zero. [Hotkey example](../examples/hotkeys.nim)
+
+## Processes
+
+Import `nimahk/processes`. `listProcesses()` returns a snapshot of numeric PIDs and UTF-8 executable filenames. Snapshot PIDs may be recycled.
+
+- `launchProcess(executable, args = [], workingDir = "")` launches an explicit `.exe` with Windows CRT argument quoting, direct process creation and no handle inheritance. Relative paths resolve against the caller's working directory. The returned `ChildProcess` owns the handle that identifies the child.
+- `processId(child)` reads the owned child's PID. `waitForExit(child, timeout)` returns the full `uint32` exit status or `none` on timeout. Zero polls once, and the maximum timeout is 2³² − 2 milliseconds. Timeout leaves the child running.
+- `terminate(child, exitCode = 1'u32)` requests termination by owned handle and returns false if the child already exited. Wait to observe shutdown. `close(child)` releases the handle and allows the child to continue running. Keep child operations on one thread. [Process example](../examples/processes.nim)
+
+## Window lookup and state
+
+`nimahk/windows` also offers `findWindowByClass(className)` and `findWindowByProcessId(pid)`. Both return the first matching visible top-level window, including untitled windows. Class matching is exact and case sensitive. A PID lookup is a snapshot, and both PIDs and window handles can be reused.
+
+`setWindowVisible(hwnd, visible)` and `setWindowTopmost(hwnd, topmost)` report Win32 success as a bool. Both leave position and size alone and request no activation. [Window example](../examples/windows.nim)

@@ -44,3 +44,12 @@ The legacy scheduler and logger now live in nimahk/timers and nimahk/logging wit
 
 - `nimahk/clipboard` implements Unicode text read/write, bounded contention, and explicit write ownership. The example supports availability checks and explicit replacement. Static and no-argument example checks passed. Native clipboard acceptance depends on a disposable clipboard environment.
 - `tests/fixtures/native_window.nim` provides a disposable Unicode top-level window and edit control. `check_native_window.nim` verified ownership, visibility, the control, and normal shutdown on Windows. Keyboard delivery, hotkey dispatch, and clipboard behavior are separate gates.
+
+## M1-D · selective Windows automation
+
+| Family | Public implementation | Verification |
+| --- | --- | --- |
+| Keyboard | `nimahk/keyboard` provides literal Unicode input, typed virtual-key presses and chords, and short-send reporting with cleanup. | `examples/keyboard.nim` compiled. Six preflight checks passed without injection. Native keyboard delivery and short-send cleanup remain open. |
+| Global hotkeys | `nimahk/hotkeys` provides an owner-thread runtime with registration, removal and bounded polling. | `examples/hotkeys.nim` compiled. `check_hotkeys.nim` verified native registration, duplicate rejection, removal and cleanup. OS-triggered callback dispatch remains open. |
+| Processes | `nimahk/processes` provides Unicode snapshots and handle-owned child launch, waits and termination. | `examples/processes.nim` compiled. Its self-test verified snapshots, arguments, wait timeouts and owned-child termination. |
+| Windows | `nimahk/windows` adds exact class and PID lookup, visibility and topmost controls. | `examples/windows.nim` compiled. `check_native_window.nim` verified lookup, visibility, topmost changes and shutdown on the disposable window. |

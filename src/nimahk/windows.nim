@@ -1,4 +1,4 @@
-## Visible top-level Windows and exact title lookups.
+## Top-level window discovery and state changes.
 
 
 import std/[options, times]
@@ -9,6 +9,8 @@ import winim/lean
 import winim/winstr
 
 const titleBufferLen = 512
+# Leave room to distinguish a maximum-length class name from truncation.
+const classBufferLen = 258
 
 type
   WindowHandle* = HWND
@@ -106,6 +108,32 @@ proc findWindowByTitle*(title: string): Option[WindowInfo] =
       return some(win)
   none(WindowInfo)
 
+proc findWindowByClass*(className: string): Option[WindowInfo] =
+  ## Return the first visible top-level window with this exact class name.
+  ## Matching is case sensitive and includes windows without a title.
+  if className.len == 0:
+    return none(WindowInfo)
+  var buf: array[classBufferLen, WCHAR]
+  for win in listWindows(includeUntitled = true):
+    let copied = GetClassNameW(win.handle, addr buf[0], classBufferLen.int32)
+    if copied > 0 and copied < classBufferLen - 1:
+      buf[copied] = WCHAR(0)
+      if $cast[LPWSTR](addr buf[0]) == className:
+        return some(win)
+  none(WindowInfo)
+
+proc findWindowByProcessId*(pid: int): Option[WindowInfo] =
+  ## Return the first visible top-level window owned by this current PID.
+  ## PIDs and returned window handles can be reused by Windows.
+  if pid <= 0 or pid > int(high(uint32)):
+    return none(WindowInfo)
+  for win in listWindows(includeUntitled = true):
+    var ownerPid: DWORD
+    if GetWindowThreadProcessId(win.handle, addr ownerPid) != 0 and
+        cast[uint32](ownerPid) == uint32(pid):
+      return some(win)
+  none(WindowInfo)
+
 proc findWindowByHandle*(hwnd: WindowHandle): Option[WindowInfo] =
   windowInfo(hwnd)
 
@@ -113,6 +141,23 @@ proc activateWindow*(hwnd: WindowHandle): bool =
   if hwnd == 0 or IsWindow(hwnd) == 0:
     return false
   SetForegroundWindow(hwnd) != 0
+
+proc setWindowVisible*(hwnd: WindowHandle; visible: bool): bool =
+  ## Show or hide a window without requesting activation. Return Win32 success.
+  if hwnd == 0 or IsWindow(hwnd) == 0:
+    return false
+  let visibility = if visible: SWP_SHOWWINDOW else: SWP_HIDEWINDOW
+  SetWindowPos(hwnd, 0, 0, 0, 0, 0,
+    UINT(SWP_NOMOVE or SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE or visibility)) != 0
+
+proc setWindowTopmost*(hwnd: WindowHandle; topmost: bool): bool =
+  ## Change the window's topmost state without requesting activation.
+  ## Return Win32 success.
+  if hwnd == 0 or IsWindow(hwnd) == 0:
+    return false
+  let order = if topmost: HWND_TOPMOST else: HWND_NOTOPMOST
+  SetWindowPos(hwnd, order, 0, 0, 0, 0,
+    UINT(SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE or SWP_NOOWNERZORDER)) != 0
 
 proc moveResizeWindow*(
   hwnd: WindowHandle,

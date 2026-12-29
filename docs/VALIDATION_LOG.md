@@ -61,3 +61,17 @@ With the installed WinIM path, nim check --hints:off --errorMax:3 --path:src src
 The M1-C nimble install --offline -y exited 0 in 1707 ms. A fresh TEMP consumer compiled and ran the clipboard example with nim c -r --hints:off --nimcache:cache --out:consumer.exe and explicit installed NimAHK and WinIM paths only. It printed usage without opening the clipboard (exit 0, 4725 ms).
 
 The isolated clipboard harness built with nim c --hints:off --errorMax:4 --path:src and the installed WinIM path (exit 0, 5227 ms). nimcache/check-clipboard.exe exited 1 in 95 ms under the sandbox and 19 ms under the desktop account. CreateWindowStationW returned Access is denied before any clipboard access. Native clipboard behavior remains pending on a host or disposable session that permits a private station.
+
+## M1-D · keyboard, hotkey, window and process checks
+
+With --path:src and the installed WinIM path, nim c -r for examples/keyboard.nim (no arguments) exited 0 in 6581 ms and tests/test_keyboard.nim exited 0 in 6917 ms with six preflight cases. Keyboard delivery and partial native SendInput cleanup remain pending.
+
+The hotkeys and windows examples compiled and ran their default usage paths (exit 0 in 5169 ms and 5061 ms). The extended window fixture harness compiled (exit 0, 3167 ms) and verified the disposable window's class and PID lookup, visibility and topmost transitions, owned Unicode control, and shutdown (exit 0, 147 ms).
+
+The hotkey registration harness compiled (exit 0, 4949 ms). nimcache/check-hotkeys.exe --verify-registration reserved the fixture chord briefly, verified conflict rejection, explicit removal, stale tokens, and cleanup (exit 0, 86 ms). No input was sent. OS-triggered callback delivery remains pending.
+
+The process example compiled (exit 0, 4888 ms). nimcache/processes-example.exe --self-test verified native snapshots, Unicode and quoted arguments, bounded wait, and termination of its own child with full exit status (exit 0, 172 ms). The first windows and process compiles found a SetWindowPos flag type mismatch and missing Toolhelp declarations respectively. Both were corrected before the successful builds.
+
+The default non-injecting tests/test_win_integration.nim passed both cases (exit 0, 5413 ms). The controlled hotkey queue harness was compiled with -d:nimahkHotkeyTestSeam. Its first run reached the quit-preservation assertion and failed while retrieving WM_QUIT with a restricted filter. The revised fixture drained the disposable owner queue with bounded unfiltered peeks and still required the original quit code. The unchanged production poll passed registration and all queue assertions (build exit 0, 3019 ms, run exit 0, 124 ms). This is posted-message dispatch evidence, with OS-triggered delivery still pending.
+
+M1-D nimble install --offline -y exited 0 in 1723 ms. An external release consumer using only installed NimAHK and WinIM paths compiled and ran in 5597 ms with exit 0. It imported clipboard, hotkeys, keyboard, processes and windows and exercised non-mutating calls. The first consumer compile needed std/times imported for its Duration accessor. The 278550-byte executable's static import table listed KERNEL32.dll and msvcrt.dll. No clean-host deployment acceptance was attempted.

@@ -35,3 +35,7 @@ The trusted desktop CLI loaded the expected Economy Mode configuration. The user
 ## M1-C · selective clipboard and native lifecycle fixture
 
 The clipboard API and example passed source compilation and external installed-package verification. The disposable Windows fixture passed PID-owned window and Unicode edit control checks and normal shutdown. The separate clipboard harness compiled, then failed closed creating its private window station. Clipboard native acceptance remains open. The optional wNim failure reproduces without NimAHK, and the typed-initialization adjustment in an isolated copy passed static checks. Continue independent Phase C input, hotkey, window, and process work.
+
+## M1-D · essential automation APIs
+
+Selective keyboard, hotkey and process modules landed alongside window class/PID discovery and visibility/topmost controls. Source examples, installed release imports, keyboard preflight, focused window regression and native process, window and hotkey lifecycle checks passed. The controlled hotkey queue fixture also verified dispatch, replacement and queue isolation without sending input. Native keystroke delivery, OS-triggered hotkey dispatch, private clipboard acceptance and clean-host deployment remain open. Continue Phase C with native-safe input work, mouse coordinate modes and application lifecycle, then the remaining hotkey and clipboard capabilities.
