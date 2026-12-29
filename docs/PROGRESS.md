@@ -23,3 +23,11 @@ The environment rejected the explorer and complex implementer model selections. 
 Paused on main at 5dc18d202aa3490a5af1f60f66b60a2c6a749e26, matching origin/main. Clean checkout, no active workers. Timer and hotkey checks passed as recorded in VALIDATION_LOG. After the fresh-session delegation gate, restore its process-local environment, reinstall M1-B with `nimble install --offline -y`, verify installed timer imports outside the source tree, run `nimble test --offline`, isolate the wNim wResizer failure in the linked pause report, then proceed to the disposable fixture. Native and deployment gates remain open.
 
 Configuration checkpoint only. Codex CLI 0.151.0 config/read under the trusted user account loaded the project layer with gpt-6.2-sol low for root and default workers, agents enabled, max_concurrent_threads_per_session 8 and max_depth 1. All 19 specialist profiles use the same baseline. AGENTS.md now requires proactive batches, bounded fallback and a startup smoke test. The M1-A explorer and complex_implementer identifiers (gpt-6 and gpt-6.2 in the pre-repair profiles) are absent from the current spawn catalog. This likely explains rejection, but historical error text is unavailable here. After manual restart confirm effective settings and run concurrent read-only explorer, planner and verification_worker assignments before resuming. Record actual outcomes, try one compatible configured fallback per justified failure and pause if delegation remains blocked. No smoke test or development work during repair.
+
+## M1-B · fresh-session delegation gate
+
+All three read-only smoke assignments completed. Effective live project settings and the eight-agent ceiling remain unverified. See [fresh-session gate report](stalls/20261229T211451Z.md) for the trust diagnostic, reusable findings and pending checks.
+
+## M1-B · startup gate cleared
+
+The trusted desktop CLI loaded the expected Economy Mode configuration. The user accepted the smoke test and authorized a coordinator-enforced ceiling of eight subagents. Reuse the smoke findings linked above. Repeat startup validation only after configuration changes or an actual spawn failure.

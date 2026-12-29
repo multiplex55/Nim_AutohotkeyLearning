@@ -45,3 +45,9 @@ With the same cache access, `nimble test --offline` exited 0. All 17 checks in s
 M1-A `nimble install --offline -y` exited 0. A consumer under nimcache imported nimahk and nimahk/windows with explicit installed package and WinIM paths only. `nim c -d:release --hints:off --nimcache:consumer-cache consumer.nim` plus those paths exited 0 in 4971 ms clean and 2767 ms incremental. Execution exited 0. Size 263568 bytes. objdump -p listed KERNEL32.dll and msvcrt.dll. This is a local smoke test.
 
 M1-B used the debug command above with --path:src and installed dependency paths excluding the installed nimahk copy. Final runs exited 0. tests/test_timers.nim -r passed five checks in 4233 ms including build. examples/timers.nim built in 3572 ms and ran with output 3. tests/test_hotkey_setup.nim -r passed in 23772 ms including build. The complete suite last ran on M1-A.
+
+## M1-B · installed timer consumer
+
+Verified Nim 2.4.4, Nimble 0.28.1, and MinGW GCC 11.1.0 using the documented process-local paths. The first nimble install --offline -y exited 1 in 205 ms because Nimble could not write its per-user script cache. With cache access the same command exited 0 in 2821 ms. Copied examples/timers.nim to a fresh directory under TEMP and ran nim c -r --hints:off --nimcache:cache --out:consumer.exe with only the installed nimahk-0.1.0-3cc242e560511d5f8fa9b4741104192ca5e1e970 package on the explicit import path. It exited 0 in 4876 ms and printed 3.
+
+The required nimble test --offline task exited 0 in 73564 ms with the same toolchain and cache access. All eight default modules ran. The full local log is nimcache/m1b-offline-test.log.
