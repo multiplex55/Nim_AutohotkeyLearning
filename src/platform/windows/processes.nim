@@ -83,6 +83,7 @@ proc findProcessesByName*(exeName: string): seq[ProcessInfo] =
 
 ## Kill a process by PID. Returns true on success.
 proc killProcessByPid*(pid: int; exitCode: int = 0): bool =
+  if pid <= 0 or pid > int(high(uint32)): return false
   let hProc = OpenProcess(PROCESS_TERMINATE, FALSE, cast[DWORD](pid))
   if hProc == 0:
     return false

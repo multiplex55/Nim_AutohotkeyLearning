@@ -68,6 +68,7 @@ proc shutdown*(uia: Uia) =
     discard uia.automation.Release()
     uia.automation = nil
   if uia.coInitialized:
+    uia.coInitialized = false
     CoUninitialize()
 
 proc rootElement*(uia: Uia): ptr IUIAutomationElement =
@@ -78,6 +79,25 @@ proc rootElement*(uia: Uia): ptr IUIAutomationElement =
   checkHr(uia.automation.GetRootElement(addr element), "GetRootElement")
   uia.rootCache = element
   result = element
+
+proc findFirstByName*(uia: Uia, name: string, scope = tsChildren): ptr IUIAutomationElement =
+  ## Search the cached root. The caller owns a non-nil result.
+  ## Limit descendant searches to a specific application root.
+  var value: VARIANT
+  value.vt = VT_BSTR
+  value.bstrVal = SysAllocString(newWideCString(name))
+  if value.bstrVal == nil:
+    raise newException(UiaError, "Could not allocate UIA name")
+  defer: discard VariantClear(addr value)
+  var condition: ptr IUIAutomationCondition
+  checkHr(uia.automation.CreatePropertyCondition(NamePropertyId, value, addr condition),
+          "CreatePropertyCondition")
+  defer: discard condition.Release()
+  checkHr(uia.rootElement().FindFirst(scope, condition, addr result), "FindFirst")
+
+proc releaseElement*(element: ptr IUIAutomationElement) =
+  ## Release an owned result such as fromPoint. The cached root is borrowed.
+  if element != nil: discard element.Release()
 
 proc setRootElement*(uia: Uia, element: ptr IUIAutomationElement) =
   ## Replace the cached root element, releasing the previous reference if present.

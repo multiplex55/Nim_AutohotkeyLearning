@@ -1,27 +1,13 @@
-import std/[os, times]
-import uia
+import ../src/features/uia/uia
 
-when not defined(windows):
-  echo "UI Automation examples only run on Windows."
-else:
+proc main() =
   let automation = initUia()
   defer: automation.shutdown()
+  echo "Root element name: ", automation.rootElement().currentName()
+  # Only inspect top-level windows. Never interact with an arbitrary match.
+  let window = automation.findFirstByName("NimAHK disposable fixture")
+  defer: window.releaseElement()
+  echo "Fixture found: ", window != nil
 
-  let root = automation.rootElement()
-  echo "Root element name: ", root.currentName()
-
-  echo "Trying to find a button named 'OK'..."
-  let okButtonCond = automation.nameAndControlType("OK", UIA_ButtonControlTypeId)
-  let okButton = automation.waitElement(tsDescendants, okButtonCond, 2.seconds)
-  if okButton != nil:
-    okButton.invoke()
-  else:
-    echo "No 'OK' button visible in current UI tree."
-
-  echo "Trying to find a text box with AutomationId 'Username' and type into it..."
-  let username = automation.waitElement(tsDescendants,
-      automation.automationIdCondition("Username"), 2.seconds)
-  if username != nil:
-    username.setValue("demo-user")
-  else:
-    echo "No Username field available."
+when isMainModule:
+  main()

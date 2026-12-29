@@ -1,11 +1,12 @@
-import std/[os, tables, unittest]
+import std/[options, os, tables, tempfiles, unittest]
 
 import ../src/core/window_targets
 import ../src/features/window_target_state
 
 suite "window target state persistence":
   test "invalid handles are ignored when loading state":
-    let tmpDir = getTempDir()
+    let tmpDir = createTempDir("nimahk-target-", "")
+    defer: removeDir(tmpDir)
     let statePath = joinPath(tmpDir, "window_target_invalid.toml")
 
     writeFile(statePath, """
@@ -18,10 +19,9 @@ hwnd = -42
 
     check "bad" notin targets
 
-    discard tryRemoveFile(statePath)
-
   test "valid handles merge into the target map":
-    let tmpDir = getTempDir()
+    let tmpDir = createTempDir("nimahk-target-", "")
+    defer: removeDir(tmpDir)
     let statePath = joinPath(tmpDir, "window_target_valid.toml")
 
     writeFile(statePath, """
@@ -35,5 +35,3 @@ hwnd = 123456
     check "editor" in targets
     check targets["editor"].storedHwnd.isSome
     check targets["editor"].storedHwnd.get() == 123456
-
-    discard tryRemoveFile(statePath)

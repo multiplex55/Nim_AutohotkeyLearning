@@ -2,7 +2,7 @@ import std/[options, tables, unittest]
 
 import ../src/main
 import ../src/core/[logging, runtime_context, scheduler, window_targets]
-import ../src/features/actions
+import ../src/features/[actions, config_loader]
 import ../src/core/platform_backend
 
 
@@ -13,7 +13,7 @@ type
 
 method registerHotkey*(backend: RecordingBackend; modifiers: int; key: int;
     cb: HotkeyCallback): HotkeyId =
-  discard cb
+  doAssert cb != nil
   backend.registered.add((modifiers, key))
   HotkeyId(backend.registered.len)
 
@@ -22,7 +22,7 @@ method clearHotkeys*(backend: RecordingBackend) =
   backend.registered.setLen(0)
 
 
-template newHotkey(keys: string; enabled = true): HotkeyConfig =
+proc newHotkey(keys: string; enabled = true): HotkeyConfig =
   HotkeyConfig(
     enabled: enabled,
     keys: keys,

@@ -1,9 +1,9 @@
 import std/[monotimes, strformat, times]
 
 when defined(windows):
-  import input/input
-  import uia
-  import win/win
+  import ../src/features/input/input
+  import ../src/features/uia/uia
+  import ../src/platform/windows/win
 
   type
     BenchmarkResult = object
@@ -12,26 +12,26 @@ when defined(windows):
       totalMicros: float
       avgMicros: float
 
-  template runBench(name: string; iterations: int;
+  template runBench(label: string; count: int;
       body: untyped): BenchmarkResult =
     var start = getMonoTime()
-    for _ in 0 ..< iterations:
+    for _ in 0 ..< count:
       body
     let dur = getMonoTime() - start
     let totalMicros = dur.inNanoseconds.float / 1_000.0
     BenchmarkResult(
-      name: name,
-      iterations: iterations,
+      name: label,
+      iterations: count,
       totalMicros: totalMicros,
-      avgMicros: totalMicros / iterations.float
+      avgMicros: totalMicros / count.float
     )
 
   proc printResult(res: BenchmarkResult) =
     echo fmt"{res.name}: {res.avgMicros:0.3f} µs avg over {res.iterations} iterations ({res.totalMicros / 1000:0.3f} ms total)"
 
   proc benchmarkInputDispatch(iterations = 500): BenchmarkResult =
-    let noDelay = InputDelays(betweenEvents: 0.milliseconds,
-        betweenChars: 0.milliseconds)
+    let noDelay = InputDelays(betweenEvents: initDuration(milliseconds = 0),
+        betweenChars: initDuration(milliseconds = 0))
     runBench("SendInput dispatch (mouse move)", iterations):
       moveMouse(MousePoint(x: 0, y: 0), relative = true, delays = noDelay)
 
@@ -49,7 +49,8 @@ when defined(windows):
     echo "Hot-path microbenchmarks (lower is better):"
     echo "Run with -d:release for realistic timings."
     var results: seq[BenchmarkResult]
-    results.add benchmarkInputDispatch()
+    when defined(nimahkInteractiveInput):
+      results.add benchmarkInputDispatch()
     results.add benchmarkWindowEnumeration()
     results.add benchmarkUiaQuery()
     for res in results:

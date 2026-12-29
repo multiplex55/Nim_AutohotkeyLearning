@@ -1,7 +1,7 @@
 ## input/input.nim
 ## Cross-platform mouse and keyboard helpers with Windows SendInput backend.
 
-import std/[options, sequtils, strutils, times]
+import std/[algorithm, options, os, strutils, times]
 import winim/lean
 
 type
@@ -13,13 +13,13 @@ type
     betweenChars*: Duration
 
 const defaultDelays* = InputDelays(
-  betweenEvents: 5.milliseconds,
-  betweenChars: 20.milliseconds
+  betweenEvents: initDuration(milliseconds = 5),
+  betweenChars: initDuration(milliseconds = 20)
 )
 
 proc sleepDelay(d: Duration) =
-  if d > 0.seconds:
-    sleep(int(d.inMilliseconds))
+  if d > initDuration(seconds = 0):
+    os.sleep(int(d.inMilliseconds))
 
 proc normalizeCoordinate(value, max: int): int32 =
   ((value * 65535) div max).int32
@@ -75,8 +75,7 @@ proc dragMouse*(startPos, endPos: MousePoint; steps = 10;
     delays: InputDelays = defaultDelays) =
   moveMouse(startPos, relative = false, delays = delays)
   sendMouseInput(0, 0, 0'i32, MOUSEEVENTF_LEFTDOWN, false)
-  if steps < 1:
-    steps = 1
+  let steps = max(steps, 1)
   let dx = (endPos.x - startPos.x) div steps
   let dy = (endPos.y - startPos.y) div steps
   var current = startPos

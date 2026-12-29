@@ -1,13 +1,13 @@
-import std/[unittest]
+import std/[options, strutils, unittest]
 
 when defined(windows):
-  import win/win
-  import platform/windows/windows as nativeWindows
-  import platform/windows/processes
+  import ../src/platform/windows/win
+  from ../src/platform/windows/windows as nativeWindows import nil
+  import ../src/platform/windows/processes
 
   suite "win handle safety":
     test "invalid handles return safe defaults":
-      let invalidHwnd = WindowHandle(0x1234)
+      let invalidHwnd = WindowHandle(-1)
       check windowInfo(invalidHwnd).isNone
       check not activateWindow(invalidHwnd)
       check not moveResizeWindow(invalidHwnd, 0, 0, 10, 10)
@@ -19,7 +19,7 @@ when defined(windows):
 
   suite "native window helper guardrails":
     test "invalid native handles are handled":
-      let invalidHwnd = nativeWindows.WindowHandle(0x1234)
+      let invalidHwnd = nativeWindows.WindowHandle(-1)
       check nativeWindows.getWindowTitle(invalidHwnd) == ""
       let rect = nativeWindows.getWindowRect(invalidHwnd)
       check rect.width == 0 and rect.height == 0

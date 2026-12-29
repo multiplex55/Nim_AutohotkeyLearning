@@ -1,7 +1,7 @@
 import std/[unittest]
 
 when defined(windows):
-  import uia
+  import ../src/features/uia/uia
 
   suite "uia":
     test "init and root element":
@@ -13,12 +13,15 @@ when defined(windows):
       let automation = initUia()
       defer: automation.shutdown()
       let missing = automation.findFirstByName("UIA-NON-EXISTENT", tsDescendants)
+      defer: missing.releaseElement()
       check missing == nil
 
     test "fromPoint retrieves an element":
       let automation = initUia()
       defer: automation.shutdown()
-      check automation.fromPoint(0, 0) != nil
+      let element = automation.fromPoint(0, 0)
+      defer: element.releaseElement()
+      check element != nil
 else:
   static:
     echo "Skipping UIA tests on non-Windows platforms."

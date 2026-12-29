@@ -1,28 +1,28 @@
-# ⚡ Nim AHK Toolkit – AutoHotkey-style Windows automation in Nim
+# NimAHK
 
-> ⌨️ Global hotkeys • 🪟 Window control • 🧠 Process management • 🖱️ Mouse & keyboard simulation
+Build Windows x64 automation scripts with Nim 2.2.6 or later. Use a configured C compiler and Nimble. From this checkout run
 
-A small Nim library + demo app that brings AutoHotkey-style automation to Windows using pure Nim and WinAPI. For deeper guides, module references, and troubleshooting, head to **[howto.md](howto.md)**.
-
-## 🚀 Quick start
-
-**Requirements**
-- Windows 10/11 (64-bit)
-- Nim 2.x
-- [`winim`](https://github.com/khchen/winim)
-
-```bash
-nimble install winim
+```powershell
+nimble install -d
+nim c -r --path:src examples/wait_until.nim
+nim c -r --path:src examples/list_windows.nim
+nim c -d:release --path:src examples/wait_until.nim
 ```
 
-**Build & run** (from repo root)
+```nim
+import nimahk
+import nimahk/windows
 
-```bash
-cd src
-nim c -d:release main.nim         # build
-nim c -r -d:release main.nim       # build + run
-nim c -r -d:release main.nim --uia-demo  # UI Automation tree demo (Windows only)
+if waitUntil(proc(): bool = findWindowByTitle("My fixture").isSome,
+             timeout = initDuration(seconds = 2)):
+  echo "Window found"
 ```
+
+See the [public API](docs/API_DESIGN.md), [coverage](docs/CAPABILITY_REGISTER.md) and [test evidence](docs/VALIDATION_LOG.md). The package name is provisional. The examples above do not generate input.
+
+## Legacy runner and tools
+
+Build the existing TOML runner with `nimble runner`. Review your TOML actions before launching `nimcache/main.exe path/to/config.toml`. Some configurations send input or terminate processes. Use a disposable session for the UIA demo. The separate historical wNim inspector needs wNim and has a known compiler compatibility issue.
 
 ## 📘 Full guide
 Ready for step-by-step recipes, module walkthroughs, and troubleshooting? Jump to **[howto.md](howto.md)**.
@@ -34,7 +34,7 @@ Ready for step-by-step recipes, module walkthroughs, and troubleshooting? Jump t
 - Drive mouse/keyboard input via SendInput
 - UI Automation helpers for control discovery and patterns
 
-## 🎮 Demo hotkeys (default build)
+## 🎮 Legacy hotkey examples (configuration dependent)
 - `ESC`: Exit
 - `Ctrl+Alt+A`: Launch Notepad
 - `Ctrl+Alt+Q`: Kill all `notepad.exe`

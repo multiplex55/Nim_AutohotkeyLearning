@@ -1,0 +1,41 @@
+# Validation log
+
+## 2026-12-29 · M1-A · Windows amd64
+
+Initial PATH probes for nim, nimble and gcc failed. choosenim versions failed loading SSL_library_init. Downloaded official Nim 2.4.4 x64 and mingw64.7z to ignored nimcache/tools. Verified SHA-256 against the official .sha256 files before extraction. Windows tar could not decode LZMA, installed 7-Zip extracted the verified MinGW archive.
+
+```powershell
+$env:Path="$PWD\nimcache\tools\nim-2.4.4\bin;$PWD\nimcache\tools\mingw64\bin;$env:Path"
+$env:NIMBLE_DIR="$PWD\nimcache\packages"
+nim --version
+nimble --version
+gcc --version
+nimble install -y winim parsetoml wNim
+```
+
+Nim 2.4.4, Nimble 0.28.1, GCC 11.1.0. Dependency install exited 0 with WinIM 4.0.0, parsetoml 0.7.2 and wNim 1.0.0. The refreshed official index had no nimahk entry. No name reservation or publication.
+
+Initial `nim check --hints:off --errorMax:4` with explicit package paths found invalid Duration uses, a missing UIA lookup, invalid test imports and template substitution errors. The historical inspector failed after 27.247 s in wNim wResizer, with HashSet[None]. The native inspector passed.
+
+Debug builds used `nim c --path:src --hints:off --errorMax:3 --nimcache:nimcache/build-NAME --out:nimcache/NAME.exe FILE` with one --path per installed package. Each row below exited 0. Milliseconds include process overhead and any attached -r run. No concurrent compiler campaigns.
+
+| Target | ms | Exercise |
+| --- | ---: | --- |
+| test_cli_args | 9026 | Separate nim c -r with nimcache/cli, two passed |
+| test_waits | 4583 | -r, three passed |
+| test_win_integration | 5017 | -r, two passed, no injection |
+| test_window_handles | 9155 | -r, four passed |
+| test_window_target_state | 6119 | -r, two passed before temporary directory isolation |
+| test_hotkey_setup | 29238 | -r, fake backend passed |
+| test_uia | 14529 | Separate hidden run with 15 s guard, exit 0, three passed |
+| wait_until | 3566 | Ran separately, true. Debug 304355 bytes. objdump -p showed KERNEL32.dll and msvcrt.dll |
+| list_windows | 4350 | Compile only |
+| bench_hotpaths | 14054 | Debug run, 50 enumerations averaged 3.030 µs, 100 cached-root calls including first lookup averaged 100.530 µs. Desktop population unknown |
+| uia_getting_started | 13676 | Compile only |
+| main | 28114 | Compile only |
+| inspector_window | 23481 | Compile only |
+| OpenRunescape | 14870 | Compile only |
+| notepad_button_template | 14946 | Compile only |
+
+Nimble initially failed writing its per-user nimblecache even with NIMBLE_DIR set. With cache access, `nimble check --offline` exited 0.
+With the same cache access, `nimble test --offline` exited 0. All 17 checks in seven modules passed, including isolated temporary target persistence.
