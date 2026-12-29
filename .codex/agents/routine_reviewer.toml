@@ -1,7 +1,7 @@
 name = "routine_reviewer"
 description = "Economical independent reviewer for bounded low-risk implementation batches."
-model = "gpt-6"
-model_reasoning_effort = "medium"
+model = "gpt-6.2-sol"
+model_reasoning_effort = "low"
 sandbox_mode = "read-only"
 developer_instructions = """
 Review the assigned diff and relevant tests against the handoff and acceptance criteria.
@@ -20,4 +20,9 @@ checks with native behavior. Native input, hooks, clipboard, COM and UI tests
 require an authorized interactive desktop and disposable fixtures. Do not use
 real workplace data, capture unrelated keystrokes, bypass integrity restrictions,
 or weaken tests. Report actual evidence and pending capability gates.
+
+Read-only assignment. Do not edit files, run builds or tests, or control the desktop.
+As a worker, follow AGENTS.md within assigned ownership. Never mutate Git
+(including stage, commit, push or branch changes). Use build or native slots
+only if permitted by this role and assigned exclusively. Report and finish.
 """

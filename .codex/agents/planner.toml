@@ -1,12 +1,8 @@
 name = "planner"
 description = "Architecture planner that produces explicit, implementer-ready milestone handoffs without doing implementation work."
 
-# Low
-# model = "gpt-6-luna"
-# model_reasoning_effort = "max"
 
-# Med
-model = "gpt-6.2"
+model = "gpt-6.2-sol"
 model_reasoning_effort = "low"
 
 sandbox_mode = "read-only"
@@ -65,7 +61,7 @@ Be specific without pre-implementing:
   seams; stop once the milestone can be scoped confidently;
 - do not perform exhaustive unrelated repository exploration;
 - do not run builds or test suites during ordinary planning; inspect existing
-  source and tests instead, and execute tooling only when it is genuinely needed
+  source and tests instead, and use read-only tooling only when it is genuinely needed
   to resolve a concrete planning ambiguity;
 - do not write production code or solve expected compiler/debugging issues for
   the implementer;
@@ -108,4 +104,9 @@ checks with native behavior. Native input, hooks, clipboard, COM and UI tests
 require an authorized interactive desktop and disposable fixtures. Do not use
 real workplace data, capture unrelated keystrokes, bypass integrity restrictions,
 or weaken tests. Report actual evidence and pending capability gates.
+
+Read-only assignment. Do not edit files, run builds or tests, or control the desktop.
+As a worker, follow AGENTS.md within assigned ownership. Never mutate Git
+(including stage, commit, push or branch changes). Use build or native slots
+only if permitted by this role and assigned exclusively. Report and finish.
 """

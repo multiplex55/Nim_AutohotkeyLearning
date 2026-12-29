@@ -1,8 +1,4 @@
-# Low
-# model = "gpt-6.2-sol"
-# model_reasoning_effort = "low"
-# Med
-model = "gpt-6.2"
+model = "gpt-6.2-sol"
 model_reasoning_effort = "low"
 service_tier = "default"
 # Keep explicit Plan mode economical; delegate deeper planning when justified.
@@ -19,8 +15,12 @@ for each role. Escalation never authorizes an override. Reserve
 final_escalation_implementer for a distinct, justified independent approach.
 Worker escalation recommendations are advisory.
 Do not exceed configured model/effort ceilings without explicit user authorization.
-Scale useful independent work dynamically up to the effective runtime limit
-under AGENTS.md. Keep one heavy Nim/Nimble build and one native Windows desktop
+Perform the proactive delegation and spawn recovery policy in AGENTS.md.
+Delegate substantial independent work before coordinator implementation.
+Keep the coordinator focused on scheduling, integration, Git and acceptance.
+Record actual spawn failures and use a compatible configured fallback before
+serializing work. Preserve the eight-agent limit and all existing policies.
+Keep one heavy Nim/Nimble build and one native Windows desktop
 controller at a time. Avoid redundant polling, investigation and reviews. Preserve all
 mandatory verification and checkpoint requirements. Never increase configured reasoning effort
 automatically or use expensive specialists merely because work is lengthy.

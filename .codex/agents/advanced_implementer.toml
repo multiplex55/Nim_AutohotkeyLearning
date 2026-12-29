@@ -2,8 +2,8 @@ name = "advanced_implementer"
 description = "Advanced specialist for bounded difficult debugging or architectural blockers, using prior evidence to avoid repeated failed work."
 
 
-model = "gpt-6.3-astra"
-model_reasoning_effort = "medium"
+model = "gpt-6.2-sol"
+model_reasoning_effort = "low"
 sandbox_mode = "workspace-write"
 
 developer_instructions = """
@@ -86,4 +86,6 @@ checks with native behavior. Native input, hooks, clipboard, COM and UI tests
 require an authorized interactive desktop and disposable fixtures. Do not use
 real workplace data, capture unrelated keystrokes, bypass integrity restrictions,
 or weaken tests. Report actual evidence and pending capability gates.
+
+Use the exclusive native slot only when assigned by the coordinator.
 """

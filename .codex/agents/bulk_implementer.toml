@@ -2,8 +2,8 @@ name = "bulk_implementer"
 description = "Implementation worker for bounded, independent automation capability implementations, mechanical refactors, focused tests, or documentation using established patterns."
 
 
-model = "gpt-6"
-model_reasoning_effort = "medium"
+model = "gpt-6.2-sol"
+model_reasoning_effort = "low"
 
 sandbox_mode = "workspace-write"
 
@@ -88,4 +88,6 @@ checks with native behavior. Native input, hooks, clipboard, COM and UI tests
 require an authorized interactive desktop and disposable fixtures. Do not use
 real workplace data, capture unrelated keystrokes, bypass integrity restrictions,
 or weaken tests. Report actual evidence and pending capability gates.
+
+Use the exclusive native slot only when assigned by the coordinator.
 """

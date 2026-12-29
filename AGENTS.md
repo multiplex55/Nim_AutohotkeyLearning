@@ -108,15 +108,15 @@ independent work when safe; never claim unfinished acceptance is complete.
 ## Agent orchestration and escalation
 
 Maximize accepted, verified work per weekly allowance. Optimize accepted automation capability per elapsed hour and allowance, preserving correctness.
-The coordinator may dynamically dispatch as many useful subagents as the
-effective runtime allows. There is no additional project cap. Aggressively
-parallelize independent capability investigations, source investigations, implementation,
-regression discovery and reviews. Assign separate automation module families to different
-agents when useful. Reuse agents where practical and never dispatch just to
-fill capacity. Give each concurrent writer exclusive files and serialize edits
-to overlapping paths and shared contracts. The coordinator alone integrates,
-commits and pushes. Keep at most one heavy Nim/Nimble invocation and one native
-Windows desktop controller active at a time. Prefer frequent narrow checks; batch expensive full builds and native campaigns.
+Before substantial implementation the coordinator must identify bounded independent
+packages, dependencies and exclusive owners. Delegate eligible exploration,
+implementation, test development and review before doing equivalent work locally.
+With three or more independent packages, attempt an initial batch of three.
+Replenish useful work dynamically within the effective runtime limit and the
+project ceiling of eight concurrent agents. Never invent tasks to fill slots or
+serialize independent work merely because the coordinator can do it.
+Continue independent source, tests, documentation and investigation during
+shared verification. Serialize overlapping writes and shared contract changes.
 For Codex, the active profile in `.codex/config.toml` and
 `.codex/agents/*.toml` governs model assignments, reasoning effort, service
 tier and concurrency. Select roles by responsibility and risk. Use their
@@ -125,9 +125,20 @@ Never derive overrides from role descriptions, historical tables or receipts.
 Verify runtime support and preserve permissions, engineering and acceptance
 requirements.
 
-- Coordinator owns scheduling, dependencies, integration, acceptance, Git and
-  shared verification slots. Delegate substantial work; handle trivial operations
-  directly when delegation costs more.
+- The root coordinator owns decomposition, scheduling, dependencies, shared
+  architecture and contracts, integration, acceptance, Git, verification slots
+  and genuine blockers. Handle trivial or tightly coupled integration directly
+  when delegation adds overhead. Child agents finish after their assignment.
+- On fresh startup or configuration change, before substantial implementation,
+  verify trusted project loading, effective concurrency of eight and specialist
+  availability. Run a bounded read-only delegation smoke test and report actual
+  results. After this repair, wait for the user's manual restart and prompt.
+- For each failed spawn record role, model, effort and exact available error.
+  Distinguish model or configuration rejection, permissions, exhausted slots
+  and unavailable runtime features. Attempt one compatible configured fallback
+  when justified, preserving ownership, restrictions and ceilings. Never repeat
+  an identical rejection. Explain any necessary coordinator takeover before
+  serializing. If startup delegation remains blocked, report and pause for review.
 - Use `explorer` for discovery, `planner` for bounded handoffs,
   `bulk_implementer` for established patterns and `implementer` for nontrivial
   routine changes. Delegate diagnostics/tests to `verification_worker` and

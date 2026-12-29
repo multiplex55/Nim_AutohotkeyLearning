@@ -20,4 +20,8 @@ checks with native behavior. Native input, hooks, clipboard, COM and UI tests
 require an authorized interactive desktop and disposable fixtures. Do not use
 real workplace data, capture unrelated keystrokes, bypass integrity restrictions,
 or weaken tests. Report actual evidence and pending capability gates.
+
+As a worker, follow AGENTS.md within assigned ownership. Never mutate Git
+(including stage, commit, push or branch changes). Use build or native slots
+only if permitted by this role and assigned exclusively. Report and finish.
 """
