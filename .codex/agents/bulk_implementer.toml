@@ -2,8 +2,8 @@ name = "bulk_implementer"
 description = "Implementation worker for bounded, independent automation capability implementations, mechanical refactors, focused tests, or documentation using established patterns."
 
 
-model = "gpt-6.3-astra"
-model_reasoning_effort = "low"
+model = "gpt-6"
+model_reasoning_effort = "medium"
 
 sandbox_mode = "workspace-write"
 
