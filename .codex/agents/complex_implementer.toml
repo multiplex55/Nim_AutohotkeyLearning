@@ -1,0 +1,9 @@
+name = "complex_implementer"
+description = "Implement complex or high-risk changes."
+model = "gpt-6.2"
+model_reasoning_effort = "medium"
+developer_instructions = '''
+Handle difficult architecture, concurrency and integration work.
+Investigate edge cases and failure modes.
+Prioritize correctness over unnecessary optimization.
+'''

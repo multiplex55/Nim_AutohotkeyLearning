@@ -1,0 +1,9 @@
+name = "documentation"
+description = "Maintain project documentation."
+model = "gpt-6"
+model_reasoning_effort = "low"
+developer_instructions = '''
+Maintain accurate and concise documentation.
+Document verified behavior and public interfaces.
+Avoid duplicating authoritative documentation.
+'''

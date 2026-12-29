@@ -1,0 +1,9 @@
+name = "implementer"
+description = "Implement routine development tasks."
+model = "gpt-6"
+model_reasoning_effort = "medium"
+developer_instructions = '''
+Implement assigned tasks directly.
+Preserve existing behavior and public interfaces.
+Add targeted tests where appropriate.
+'''

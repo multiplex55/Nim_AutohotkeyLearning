@@ -1,0 +1,9 @@
+name = "routine_reviewer"
+description = "Review routine implementation changes."
+model = "gpt-6"
+model_reasoning_effort = "medium"
+developer_instructions = '''
+Perform focused reviews of small and routine changes.
+Identify concrete defects and missing acceptance criteria.
+Keep reviews concise.
+'''

@@ -1,0 +1,6 @@
+# Generated Codex profile: Economy
+model = "gpt-6.2"
+model_reasoning_effort = "low"
+[agents]
+max_threads = 4
+max_depth = 1

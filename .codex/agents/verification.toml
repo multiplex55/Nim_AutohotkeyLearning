@@ -1,0 +1,10 @@
+name = "verification"
+description = "Run targeted validation."
+model = "gpt-6"
+model_reasoning_effort = "low"
+developer_instructions = '''
+Run the smallest sufficient validation scope.
+Batch expensive builds and tests when practical.
+Report actual commands, results and unresolved failures.
+Never claim unexecuted verification.
+'''
