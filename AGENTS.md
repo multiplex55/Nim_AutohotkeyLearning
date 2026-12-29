@@ -18,6 +18,25 @@ Use `docs/GOAL.md`, `docs/CAPABILITY_REGISTER.md`, `docs/PROGRESS.md`, `docs/VAL
 - Verify with existing Nimble tasks, targeted `nim check` and `nim c -r` as appropriate. Use separate output/nimcache directories for independent builds; serialize shared outputs and native desktop control. Compile examples and verify standalone runtime dependencies. Do not claim native behavior from compilation alone.
 - Keep a disposable native fixture and restore test state; use a stable coordinator-owned executable path for native campaigns. SSH alone does not prove interactive desktop access. Record actual commands, exit codes, timings and deferred gates. Benchmark before claiming speedups.
 
+## Compilation and Build Performance Policy
+
+All sessions and agents use the Windows defaults in `nim.cfg` without asking for compiler settings. Use GCC with two C compiler workers for ordinary development and concurrent work. Pass `--parallelBuild:0` for a dedicated cold build. Keep experimental Nim incremental compilation disabled until separate testing demonstrates reliable cache invalidation, including edits and their reversal in shared modules.
+
+- Reuse persistent caches and outputs across builds and sessions. Keep separate `--nimcache` and output paths for each target, backend, profile, incompatible flag set and concurrent build slot. Reuse the established Nimble task paths for their default configurations. Coordinate build slots to avoid cache contention and CPU oversubscription, with one heavy Nim/Nimble build at a time.
+- Batch related changes before compiling. Avoid routine clean builds, forced recompilation and repeated builds of unchanged targets. Use `nim check` for semantic-only feedback and run targeted executable tests when runtime evidence is required. Combine compatible suites only when it saves build work and preserves assertions, configuration and isolation.
+- Keep native implementation separate from platform-independent logic. Keep heavy WinIM, Windows backend, COM and UI Automation imports out of lightweight modules and simulated tests that do not use them, including through transitive imports.
+
+The [compilation benchmark](docs/VALIDATION_LOG.md#one-shot-windows-compilation-benchmark) measured the larger hotkey setup test before and after narrowing native imports.
+
+| Metric | Original GCC | Optimized GCC |
+| --- | ---: | ---: |
+| Cold debug build | 28.00 s | 9.12 s |
+| Unchanged build | 21.70 s | 3.70 s |
+| Small incremental rebuild | 22.34 s | 4.03 s |
+| Semantic validation | ~22.4 s | ~2.9 s |
+
+Narrowing imports saved substantially more rebuild time than switching backends. Clang + LLD improved cold builds and gave little benefit on routine edits. Zig CC gave no rebuild advantage. Experimental IC left stale executable code after a shared-module edit was reverted.
+
 ## Engineering and scope
 
 - Prioritize correctness, clear ownership, types, testability, compatibility

@@ -69,3 +69,5 @@ Exact-title lookup, waits and move/resize passed on the owned window. The verifi
 Added selective local named-pipe messaging, Windows system facts and environment lookup, and supported virtual-desktop metadata. Each passed a standalone installed release fixture on this host. The expanded eleven-module offline test task passed, with a simulated sender for keyboard tests. Added repeatable local compile, startup, working set, timer, window and posted-hotkey measurements. Nim OTR's [virtual desktop wrapper](https://github.com/multiplex55/Nim_OTR/blob/main/util/virtualdesktop.nim) uses the same documented interface. NimAHK kept independent ownership, balanced successful COM initialization and explicit errors.
 
 User requested a pause after this checkpoint. [Pause record](stalls/20261229T220544Z.md).
+
+Resumed from M2-D after persisting the [compilation policy](../AGENTS.md#compilation-and-build-performance-policy). The system-info example ran on this host with a Windows-only PATH. Clean-host deployment and the isolated Windows acceptance gates in the pause record remain pending.

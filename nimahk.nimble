@@ -32,7 +32,7 @@ task test, "Run non-injecting tests on Windows":
     " --out:nimcache/test_keyboard_seam.exe tests/test_keyboard.nim"
 
 task runner, "Build the existing TOML runner":
-  exec "nim c --out:nimcache/main.exe src/main.nim"
+  exec "nim c --nimcache:nimcache/runner_gcc_debug --out:nimcache/main.exe src/main.nim"
 
 task fmt, "Format all Nim source files with nimpretty":
   var failures = 0
