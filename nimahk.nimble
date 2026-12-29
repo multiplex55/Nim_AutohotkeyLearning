@@ -25,9 +25,11 @@ task lint, "Check the public modules and legacy runner":
 
 task test, "Run non-injecting tests on Windows":
   for name in ["cli_args", "waits", "timers", "window_target_state", "win_integration",
-               "window_handles", "hotkey_setup", "uia"]:
+               "window_handles", "hotkey_setup", "uia", "hotstrings", "images"]:
     exec "nim c -r --path:src --nimcache:nimcache/test_" & name &
       " --out:nimcache/test_" & name & ".exe tests/test_" & name & ".nim"
+  exec "nim c -r -d:nimahkKeyboardTestSeam --path:src --nimcache:nimcache/test_keyboard_seam" &
+    " --out:nimcache/test_keyboard_seam.exe tests/test_keyboard.nim"
 
 task runner, "Build the existing TOML runner":
   exec "nim c --out:nimcache/main.exe src/main.nim"

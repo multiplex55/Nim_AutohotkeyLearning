@@ -166,3 +166,19 @@ Serialize operations on each watch. `close(watch)` cancels and drains pending I/
 Import `nimahk/registry`. `readUserRegistryValue(path, name)` returns an optional `RegistryValue` for an existing path relative to `HKEY_CURRENT_USER`. A missing key or value returns `none`. Use an empty name for the default value. `RegistryValue` supports `REG_SZ` as UTF-8 and `REG_DWORD` as `uint32`. Both have `registryValue(...)` constructors.
 
 `writeUserRegistryValue(path, name, value)` replaces one value in an existing key. The caller's registry view and access permissions apply. Reads reject malformed or unsupported types and values above 1 MiB, and retry at most three times when a value grows. String writes require valid UTF-8 without embedded NUL and must fit the 1 MiB limit. [Registry read example](../examples/registry.nim)
+
+## Local named-pipe messages
+
+Import `nimahk/ipc`. `openLocalInbox(name)` reserves and arms a unique local-only endpoint. `receiveLocalMessage(inbox, timeout)` reads one message or returns `none` on timeout. A connection wait timeout leaves the inbox armed. Serialize operations on each inbox. `close(inbox)` cancels and drains the pending connection before releasing resources. Cancellation may wait for Windows to finish the operation.
+
+`sendLocalMessage(name, message, timeout)` accepts 1 to 4096 bytes, including NUL, and returns false on timeout. Success confirms the OS write. The caller still needs a peer acknowledgment when delivery or processing matters. The pipe uses the process's default Windows access control, rejects remote clients, and provides no peer authentication. [Local IPC example](../examples/ipc.nim)
+
+## Windows system information
+
+Import `nimahk/systeminfo`. `readSystemInfo()` returns process and native architecture, logical processor count across groups, and total and available physical memory as 64-bit byte counts. `readEnvironmentVariable(name)` looks up one variable as UTF-8. Missing values return `none`, and existing empty values return `some("")`. [System information example](../examples/systeminfo.nim)
+
+## Virtual desktops
+
+Import `nimahk/desktops`. `windowDesktopId(window)` and `isWindowOnCurrentDesktop(window)` use the supported Windows virtual desktop manager with a borrowed top-level HWND. Each call balances its single-threaded COM initialization. HRESULT failures, including an incompatible apartment, raise `VirtualDesktopError`.
+
+`moveWindowToDesktop(window, destination)` requires a top-level window owned by the caller's process and a known nonzero desktop ID. It requests a move without activating the destination. [Virtual desktop query example](../examples/desktops.nim)

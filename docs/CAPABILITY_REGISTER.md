@@ -4,6 +4,8 @@
 
 Each row describes the strongest recorded evidence for that capability family. A usage run exercises startup and argument handling. An installed consumer establishes local package and executable evidence. Clean-host standalone deployment remains pending. See the [validation log](VALIDATION_LOG.md) for commands and results.
 
+The M2-D offline Nimble task passed all eleven modules. The keyboard suite used the simulated sender.
+
 | Capability | Static build | Automated tests | Public example execution | Owned Windows fixture or other scoped native result | Interactive desktop status | Installed package and deployment |
 | --- | --- | --- | --- | --- | --- | --- |
 | Condition waits | Built | Three wait cases passed | Functional wait returned true | Windows-host wait and timeout tests | No interactive action required for synchronous wait | Umbrella consumer ran locally |
@@ -28,6 +30,9 @@ Each row describes the strongest recorded evidence for that capability family. A
 | COM Automation | Built | Dictionary and optional in-memory XML fixture assertions passed | Office example usage ran | Dictionary properties, methods, Unicode and cleanup passed. XML verified object results and session release | Office Automation behavior pending | External installed release consumer passed Dictionary and XML. Clean-host deployment pending |
 | Directory change notifications | Built | Disposable native directory assertions passed | Example usage ran | Recursive Unicode create, modify, rename and delete notifications, bounded waits and pending I/O cleanup passed in a fresh temp directory | No desktop interaction required | External installed release fixture passed locally. Clean-host deployment pending |
 | Current-user registry values | Built | Volatile native key assertions passed | Example usage ran | Fresh owned HKCU key verified Unicode `REG_SZ`, full `REG_DWORD`, default and absent values, and embedded NUL rejection | No desktop interaction required. Fixture passed under the desktop account | External installed release fixture passed locally. Clean-host deployment pending |
+| Local named-pipe messages | Built | Disposable child assertions passed | Example usage ran | Endpoint exclusivity, timeout, buffered child message and reopening passed | No desktop interaction required | External installed release fixture passed. Clean-host deployment pending |
+| Windows system information | Built | Owned child environment assertions passed | Example reported generic system capabilities | Architecture, processor and memory facts plus Unicode, absent and empty environment values passed | No desktop interaction required | External installed release fixture passed. Clean-host deployment pending |
+| Virtual desktops | Built | Owned-window query assertions passed | Example usage ran | Identity and membership queries passed under the desktop account after sandbox access was denied | Virtual desktop move pending | External installed release fixture passed. Clean-host deployment pending |
 
 ## Historical source inventory
 

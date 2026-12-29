@@ -63,3 +63,9 @@ Added selective native GUI controls and events, bounded RGB image matching and o
 ## M2-C · runtime coverage and explicit Windows resources
 
 Exact-title lookup, waits and move/resize passed on the owned window. The verified non-input desktop exercised remapper installation and cleanup without sending input. Public timers progressed with controlled hotkey queue traffic. Added and verified selective file watching and explicit HKCU reads/writes using fresh disposable data and external installed release consumers. Actual input delivery, global hotstrings, clipboard isolation, file dialogs under a synthetic profile, Shell tray interactions, Office and clean-host deployment remain open.
+
+## M2-D · installed IPC, system facts and virtual desktop checks
+
+Added selective local named-pipe messaging, Windows system facts and environment lookup, and supported virtual-desktop metadata. Each passed a standalone installed release fixture on this host. The expanded eleven-module offline test task passed, with a simulated sender for keyboard tests. Added repeatable local compile, startup, working set, timer, window and posted-hotkey measurements. Nim OTR's [virtual desktop wrapper](https://github.com/multiplex55/Nim_OTR/blob/main/util/virtualdesktop.nim) uses the same documented interface. NimAHK kept independent ownership, balanced successful COM initialization and explicit errors.
+
+User requested a pause after this checkpoint. [Pause record](stalls/20261229T220544Z.md).
