@@ -70,3 +70,13 @@ The legacy scheduler and logger now live in nimahk/timers and nimahk/logging wit
 | Contextual hotkeys | `nimahk/hotkeys` refreshes context predicates on the owner thread and rechecks the predicate before dispatch. | The native fixture verified conditional registration, conflicts, and dispatch rechecks using queued fixture messages. OS-triggered delivery remains pending. |
 | Window opacity | `nimahk/windows` applies constant opacity and conditionally restores the preceding state with a token. | The disposable native window fixture verified unsupported-state refusal, color-key preservation, and reversible changes. |
 | Clipboard transactions | `nimahk/clipboard` snapshots optional Unicode text and supports conditional replacement, restoration and transform based on the current station's observed sequence. Replacement discards other formats. | The private-station fixture compiled with conflict, restore and transform cases. Native execution remains pending because private station creation is denied on this host. |
+
+## M1-G · timed keyboard input, hotstring matching and remapping
+
+| Family | Public implementation | Verification |
+| --- | --- | --- |
+| Timed keyboard input | `nimahk/keyboard` adds bounded holds and repeated taps with release recovery. | All 18 cases passed with the compile-defined simulated sender, including timing bounds, failed sends and cleanup. Native key delivery remains pending. |
+| Hotstrings | `nimahk/hotstrings` proposes expansions from application-supplied committed text and boundary events. | All eight matcher cases passed. A global text source and automatic replacement remain open. |
+| Keyboard remapping | `nimahk/remap` installs an opt-in, owner-thread keyboard hook for explicit key pairs. The callback keeps state for mapped keys and skips injected events. | Native hook installation, delivery, and cleanup remain pending on a disposable input desktop. |
+
+The [migration guide](../howto.md) maps common AutoHotkey workflows to selective NimAHK APIs and records the current deployment evidence.

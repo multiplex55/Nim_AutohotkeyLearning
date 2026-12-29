@@ -47,3 +47,7 @@ Added selective mouse coordinate and input APIs, a session-local single-instance
 ## M1-F · contextual hotkeys, opacity and clipboard transactions
 
 Added contextual hotkeys with explicit owner-thread refresh, reversible opacity for supported layered states, and sequence-guarded Unicode text snapshot, transform and restore. Context registration and controlled message dispatch passed on Windows, and the disposable window verified opacity restoration and color-key preservation. The private clipboard transaction harness compiled. Native clipboard checks, OS-triggered hotkeys, physical input delivery, hotstrings/remapping, and clean-host deployment remain open. The README now starts with the installed library workflow and preserves the legacy runner guide.
+
+## M1-G · input timing and matching
+
+Added bounded keyboard hold/repeat, an application-fed hotstring matcher, opt-in key remapping and migration recipes. All 18 simulated keyboard tests and eight hotstring matcher tests passed. The remapper compiled and its default usage path ran without installing a hook. Native remapping, global hotstring source and delivery, clipboard private-station tests and clean-host deployment remain open. Continue with bounded native-aware input work and independent advanced capabilities where those desktop gates do not apply.

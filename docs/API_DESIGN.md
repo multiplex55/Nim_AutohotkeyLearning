@@ -38,6 +38,7 @@ Import `nimahk/keyboard` for input to the current foreground target. `sendText(t
 
 - `virtualKey(code, extended = false)` constructs a `VirtualKey`. Generic modifier codes select the left variant. Use `extended = true` for keypad Enter or the named left and right modifier constants where appropriate.
 - `keyDown(key)` presses a key and requires a matching `keyUp(key)`. `tapKey(key)` sends one press and release. `sendChord(keys)` presses keys in order and releases them in reverse order. Chords reject duplicate keys and keys that are already held.
+- `holdKey(key, duration)` holds a key for a requested delay of zero to 60 seconds. It refuses a key that is already down and retries a failed release once. `repeatKey(key, count, interval = initDuration())` sends one to 1000 complete taps and pauses only between taps. The sum of the rounded delays is limited to 60 seconds. Both operations block the calling thread without pumping messages. Keep the intended window in the foreground throughout.
 - `KeyboardInputError` reports a short send with requested and inserted event counts and any failed cleanup releases. A short send may have delivered some input. Events carry `syntheticKeyboardMarker` in their Win32 extra information. Confirm the foreground target before sending and account for focus changes. [Keyboard example](../examples/keyboard.nim)
 
 ## Global hotkeys
@@ -95,3 +96,15 @@ A chord can remain reserved or unavailable until the next refresh after a contex
 `transformTextIfUnchanged(transform)` passes present text to the transform at most once, outside the open clipboard. The write goes ahead only if the snapshot sequence still matches. The result is `none` on absent text or conflict. Conditional operations accept an optional explicit clipboard owner and the existing contention timeout. A transform applies that timeout separately to each open.
 
 Every successful conditional write or restore replaces all clipboard formats with Unicode text or clears them. The snapshot carries text only. Use sequences from the current window station and treat them as evidence of observable changes. Windows delayed rendering can postpone sequence advancement. A failure after emptying can leave the clipboard empty.
+
+## Hotstring matching
+
+Import `nimahk/hotstrings` to match committed UTF-8 text supplied by your application. `newHotstringMatcher(rules)` takes literal trigger and replacement strings, a case mode, and an immediate or boundary ending. Ignore-case matching uses Unicode lowercase per scalar. The longest matching suffix wins, with rule order breaking ties.
+
+`feedText(matcher, text)` returns an optional immediate expansion at the end of the chunk. `feedBoundary(matcher)` checks boundary rules and resets the matcher. The caller identifies boundaries and decides how to handle the delimiter. `feedBackspace(matcher)` undoes one recent scalar within the bounded history, and `reset(matcher)` clears matching state. An expansion gives the trigger, replacement, and scalar count to erase. The matcher retains configured rules and recent matching states. Global text capture and applying expansions to other applications are outside this API. [Hotstring example](../examples/hotstrings.nim)
+
+## Keyboard remapping
+
+Import `nimahk/remap`. `startRemapper(mappings)` installs one low-level Windows keyboard hook per process for one to 127 explicit source and destination virtual-key pairs. Each code can appear only once across all pairs. Generic Shift, Ctrl and Alt codes require the corresponding left or right code. Keys sharing a virtual-key code, such as the two Enter keys, are indistinguishable.
+
+Pump Windows messages and call `checkRemapError()` and `close()` on the owning thread. The callback tracks configured keys, passes unrelated events through and skips injected events. A failed synthetic send can be reported by `checkRemapError()`. Closing attempts to release destinations still held by the remapper, and cleanup can be retried on the same thread after an error. Prefer closing with configured keys released. Windows can remove a stalled hook, and input can interleave with startup and cleanup. [Remapping example](../examples/remap.nim)

@@ -95,3 +95,11 @@ The opacity fixture initially compiled and failed on its assumption that a query
 The extended clipboard transaction harness compiled in 4307 ms with exit 0. Its native checks remain pending under the same private station permission failure recorded for M1-C.
 
 The transaction example compiled and printed usage without touching the clipboard (exit 0, 4320 ms). M1-F nimble install --offline -y passed (exit 0, 1735 ms). A release consumer outside the checkout used explicit installed NimAHK and WinIM paths and verified all seven selective imports (exit 0, 5659 ms). Its first compile used object-constructor syntax for the MousePoint tuple and was corrected in the consumer. The executable was 279299 bytes with KERNEL32.dll and msvcrt.dll in its static import table. A clean-host run remains pending.
+
+## M1-G · input timing, hotstrings and remapping
+
+The hotstring matcher suite passed all eight cases via nim c -r --path:src (exit 0, 4856 ms). The example used application-provided text and demonstrated a proposed expansion (exit 0, 3901 ms). Global text sourcing and delivery were outside this check.
+
+The keyboard timing suite passed all 18 cases under -d:nimahkKeyboardTestSeam (exit 0, 6860 ms). Its example compiled and ran the usage-only path (exit 0, 4528 ms). The remap example passed its usage-only path after startup sampling and destination release ownership corrections (exit 0, 3589 ms). No hook was installed and no input was injected. Hook dispatch, hold and repeat delivery remain pending on a disposable interactive desktop.
+
+The original wNim 1.0.0 scratch import also failed under nim c --compileOnly --hints:off --errorMax:1 (exit 1, 10123 ms) with the same HashSet[None] error. This rules out a failure specific to nim check. The isolated source adaptation and installed dependency constraints described above are unchanged.

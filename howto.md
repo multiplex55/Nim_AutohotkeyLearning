@@ -9,28 +9,51 @@ Practical steps for installing, building, and extending the toolkit. Use this al
 ## Installation & prerequisites
 1) **OS**: Windows 10/11 (64-bit).
 2) **Nim**: Install Nim 2.x from [nim-lang.org](https://nim-lang.org/install.html) and ensure `nim --version` works in a new shell.
-3) **winim**: Install the WinAPI bindings once via Nimble:
-   ```bash
-   nimble install winim
-   ```
-4) Optional: clone this repo and verify the nimble file resolves dependencies:
-   ```bash
-   git clone https://github.com/your-org/Nim_AutohotkeyLearning.git
+3) **C compiler**: Make a supported Windows x64 C compiler available to Nim.
+4) Install the library and its declared dependencies from this checkout:
+   ```powershell
+   git clone https://github.com/multiplex55/Nim_AutohotkeyLearning.git
    cd Nim_AutohotkeyLearning
-   nimble refresh
+   nimble install
    ```
+
+## Migrating AutoHotkey scripts
+
+Import the capability modules your script uses. See the [public API](docs/API_DESIGN.md) for timeouts, ownership, and error handling.
+
+| AutoHotkey task | NimAHK recipe |
+| --- | --- |
+| `WinWait` and `WinActivate` | Import `std/times` and `nimahk/windows`. Call `winWait(title, initDuration(seconds = 3))` and check the returned option. Titles are exact and case sensitive. Verify the window belongs to your intended target before calling `activateWindow(found.get.handle)`, and check the returned bool. Start with the read-only [window list](examples/list_windows.nim) and [class/PID lookup](examples/windows.nim). |
+| `Hotkey` | Create a runtime with `newHotkeyRuntime()` from `nimahk/hotkeys`, register the chord and a short callback, and call `pollHotkeys()` from the owner thread. Close the runtime on that thread when done. The [hotkey example](examples/hotkeys.nim) includes an opt-in listener with a 15-second limit and a foreground-title variant. |
+| `SendText` and key chords | Use `sendText(text)` for literal UTF-8, or `sendChord([leftControl, virtualKey(0x41)])` for Ctrl+A. Check the intended foreground target immediately before sending. Focus can change and the target must accept Unicode keyboard packets. The [keyboard example](examples/keyboard.nim) only sends when explicitly requested. |
+| Clipboard text replacement | Take `snapshotText()` and use `replaceTextIfUnchanged(text, snapshot.sequence)` for a guarded replacement. A `none` result means the clipboard changed before the write. If restoring your previous text, pass the sequence returned by your own successful write to `restoreTextIfUnchanged`. These are text-only operations that replace or clear all formats on success. The [clipboard example](examples/clipboard.nim) includes an opt-in trim that leaves newer clipboard contents alone. |
+| `RunWait` | Use `launchProcess(exe, args)` and `waitForExit(child, initDuration(seconds = 5))` from `nimahk/processes`. A timeout returns `none` and leaves the child running. Close the owned handle when finished. The [process example](examples/processes.nim) uses its own disposable child. |
+| `SetTimer` | Use `newScheduler()` from `nimahk/timers` and schedule a callback with `after` or `every`. Call `tick()` regularly on the same thread and use the returned handle to cancel. The [timer example](examples/timers.nim) runs to completion without a background thread. |
+
+### Build and deploy a script
+
+After installing the library, copy a read-only example such as [list_windows.nim](examples/list_windows.nim) to a script directory. Build from that directory:
+
+```powershell
+nim c --out:window-list-debug.exe list_windows.nim
+nim c -d:release --out:window-list.exe list_windows.nim
+./window-list.exe
+```
+
+Copy the release executable and any configuration or assets your script opens to the destination Windows x64 machine. Record the executable's static DLL imports with a PE inspection tool and check which Windows components or runtime libraries it needs. The local release consumer's static import table listed `KERNEL32.dll` and `msvcrt.dll`. Verify startup and intended behavior in a disposable destination session without the Nim toolchain or checkout for clean-host acceptance. The [validation log](docs/VALIDATION_LOG.md) records the local results.
+
+## Legacy runner recipes
 
 ## Building & running the demo
 From the repo root:
-```bash
-cd src
-nim c -d:release main.nim           # build
-nim c -r -d:release main.nim         # build + run the hotkey demo
+```powershell
+nimble runner
+./nimcache/main.exe examples/minimal.toml
 ```
-Hotkey reminders (Windows): `ESC` exits; `Ctrl+Alt+A` launches Notepad; `Ctrl+Alt+Q` kills all `notepad.exe`; `Ctrl+Alt+W` centers the active window.
+Review the actions and hotkeys in the selected TOML file before running it.
 
 ## Configuring & running UIA demos
-UI Automation support lives in `src/uia.nim` and is wired into the demo via the `--uia-demo` flag.
+UI Automation support lives in `src/features/uia/uia.nim` and is wired into the demo via the `--uia-demo` flag.
 1) Ensure you are on Windows and the `UIAutomationCore` runtime is available (it ships with Windows).
 2) Build and run the demo with UIA enabled:
    ```bash
@@ -61,9 +84,9 @@ The selector string is composable: it always includes `runtimeId=[...]` plus any
 - **Quick recall from tree dumps**: every `uia_dump_tree` line shows `selector=runtimeId=[...], automationId=..., name=..., controlType=...`. Copy the selector text to the clipboard (or re-run `uia_capture_element` with `copy_selector = true`) and keep it alongside your automation config for reliable cross-run matching.
 
 ## Module walk-throughs
-Each snippet is runnable on Windows; paste into a new `.nim` file and execute with `nim c -r filename.nim`.
+These legacy snippets use modules from the checkout. For new scripts, use the selective examples in the migration table.
 
-### 1) Registering hotkeys (`src/hotkeys.nim`)
+### 1) Registering hotkeys (`src/platform/windows/hotkeys.nim`)
 ```nim
 import hotkeys
 import winim/lean      # MOD_* constants
@@ -85,7 +108,7 @@ Hotkey registered. Press ESC to exit.
 Ctrl+Alt+R pressed!
 ```
 
-### 2) Process enumeration & termination (`src/processes.nim`)
+### 2) Process enumeration & termination (`src/platform/windows/processes.nim`)
 ```nim
 import processes
 
@@ -103,7 +126,7 @@ else:
 ```
 ⚠️ **Safety**: `killProcessesByName` terminates *all* matching processes; double-check the name before running.
 
-### 3) Window search, activation, and centering (`src/windows.nim`)
+### 3) Window search, activation, and centering (`src/platform/windows/windows.nim`)
 ```nim
 import windows as win
 
@@ -127,7 +150,7 @@ Centered!
 Notepad activated
 ```
 
-### 4) Mouse & keyboard actions (`src/mouse_keyboard.nim`)
+### 4) Mouse & keyboard actions (`src/platform/windows/mouse_keyboard.nim`)
 ```nim
 import mouse_keyboard
 
@@ -146,7 +169,7 @@ sendText("Hello from Nim!\n123")
 ```
 ⚠️ `sendText` is ASCII-only and assumes a US keyboard layout. For Unicode/IME text, use application-specific APIs instead.
 
-### 5) UIA element interactions (`src/uia.nim`)
+### 5) UIA element interactions (`src/features/uia/uia.nim`)
 ```nim
 import std/times
 import uia
@@ -223,7 +246,7 @@ Safety notes: avoid overlapping system hotkeys (Windows uses many Win+* combos).
 ## Troubleshooting
 - **Hotkey registration fails**: another app already registered the combination. Pick a different key chord or close the conflicting app.
 - **Processes not found**: ensure the executable name matches the running process (e.g., `notepad.exe`, not `Notepad`).
-- **Window activation no-op**: some apps block `SetForegroundWindow`; try Alt+Tabbing once to grant focus permission or simulate `Alt` keypress before activation.
+- **Window activation no-op**: Windows can deny foreground changes. Bring the intended window forward yourself and verify it still has focus before sending input.
 - **UIA errors**: HRESULT `RPC_E_CHANGED_MODE` means COM was initialized with a different apartment model. Re-run `initUia` using the same `coinit` flag as the host application.
-- **Text send issues**: `sendText` cannot emit Unicode/IME characters. For non-ASCII input, call app-specific APIs or use UIA `setValue` where supported.
-- **Antivirus prompts**: automation APIs can look suspicious; whitelist your built binary if needed.
+- **Text send issues**: The legacy sender assumes a US layout. The selective `nimahk/keyboard` sender uses Unicode packets, which the target must support. Check the intended foreground window, keyboard layout, and integrity level before choosing an input method.
+- **Antivirus prompts**: review the alert and follow the destination machine's software approval process before running the executable.

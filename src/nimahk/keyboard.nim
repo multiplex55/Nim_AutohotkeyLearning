@@ -1,7 +1,9 @@
 ## Windows keyboard input for the current foreground target.
 
-import std/os
+import std/[os, times]
 import winim/lean
+
+export times.Duration, times.initDuration
 
 type
   VirtualKey* = object
@@ -12,6 +14,8 @@ type
     requestedEvents*, insertedEvents*, failedReleases*: int
 
 const
+  maxTimedDelayMs = 60_000
+  maxKeyRepeats = 1_000
   syntheticKeyboardMarker* = ULONG_PTR(0x4E41484B)
   leftShift* = VirtualKey(code: VK_LSHIFT)
   leftControl* = VirtualKey(code: VK_LCONTROL)
@@ -54,14 +58,18 @@ when defined(nimahkKeyboardTestSeam):
   type
     KeyboardTestSender* = proc(events: openArray[INPUT]): int {.closure.}
     KeyboardTestKeyState* = proc(code: int32): bool {.closure.}
+    KeyboardTestPause* = proc(milliseconds: int) {.closure.}
 
   var keyboardTestSender: KeyboardTestSender
   var keyboardTestKeyState: KeyboardTestKeyState
+  var keyboardTestPause: KeyboardTestPause
 
   proc configureKeyboardTest*(sender: KeyboardTestSender;
-                              keyState: KeyboardTestKeyState = nil) =
+                              keyState: KeyboardTestKeyState = nil;
+                              pause: KeyboardTestPause = nil) =
     keyboardTestSender = sender
     keyboardTestKeyState = keyState
+    keyboardTestPause = pause
 
   proc insert(events: var openArray[INPUT]): int =
     if keyboardTestSender == nil:
@@ -70,12 +78,20 @@ when defined(nimahkKeyboardTestSeam):
 
   proc isHeld(code: WORD): bool =
     keyboardTestKeyState != nil and keyboardTestKeyState(int32(code))
+
+  proc pauseKeyTiming(milliseconds: int) =
+    if milliseconds > 0 and keyboardTestPause != nil:
+      keyboardTestPause(milliseconds)
 else:
   proc insert(events: var openArray[INPUT]): int =
     int(SendInput(UINT(events.len), addr events[0], int32(sizeof(INPUT))))
 
   template isHeld(code: WORD): bool =
     GetAsyncKeyState(int32(code)) < 0
+
+  proc pauseKeyTiming(milliseconds: int) =
+    if milliseconds > 0:
+      sleep(milliseconds)
 
 proc raiseInputError(osCode: OSErrorCode; requested, inserted, failedReleases: int) =
   var error = newException(KeyboardInputError,
@@ -141,6 +157,68 @@ proc sendChord*(keys: openArray[VirtualKey]) =
 
 proc tapKey*(key: VirtualKey) =
   sendChord([key])
+
+proc timingMilliseconds(duration: Duration): int =
+  if duration < initDuration() or duration > initDuration(milliseconds = maxTimedDelayMs):
+    raise newException(ValueError, "Keyboard timing must be between zero and 60 seconds")
+  let milliseconds = duration.inMilliseconds
+  # Round sub-millisecond requests up to the sleep API's resolution.
+  int(milliseconds) + ord(duration > initDuration(milliseconds = milliseconds))
+
+proc finishHold(key: VirtualKey; prior: ref Exception = nil) =
+  try:
+    keyUp(key)
+  except KeyboardInputError as releaseError:
+    var repairDetails: string
+    try:
+      keyUp(key)
+    except KeyboardInputError as error:
+      repairDetails = "OS code " & $error.errorCode
+    except CatchableError as error:
+      repairDetails = "an exception (" & error.msg & ")"
+    if repairDetails.len != 0:
+      releaseError.failedReleases = 1
+      releaseError.msg.add(" (retrying key release also failed with " & repairDetails & ")")
+    else:
+      releaseError.msg.add(" (retrying key release succeeded)")
+    if prior != nil:
+      prior.msg.add(". Key release reported OS code " & $releaseError.errorCode &
+                    ". " & releaseError.msg)
+    else:
+      raise releaseError
+  except CatchableError as releaseError:
+    if prior == nil:
+      raise
+    prior.msg.add(". Key release failed. " & releaseError.msg)
+
+proc holdKey*(key: VirtualKey; duration: Duration) =
+  ## Press for a requested zero-to-60-second delay and release. Refuses a key
+  ## already down and retries a failed release once. The calling thread blocks
+  ## without pumping messages. Keep the intended window in the foreground.
+  let milliseconds = timingMilliseconds(duration)
+  discard keyEvent(key, false)
+  if isHeld(key.code):
+    raise newException(KeyboardInputError, "The hold key is already down")
+  keyDown(key)
+  try:
+    pauseKeyTiming(milliseconds)
+  except:
+    finishHold(key, getCurrentException())
+    raise
+  finishHold(key)
+
+proc repeatKey*(key: VirtualKey; count: int; interval = initDuration()) =
+  ## Send 1 to 1000 complete taps, with the requested interval between taps.
+  ## Total requested sleep is limited to 60 seconds. The calling thread
+  ## blocks without pumping messages. Keep the intended window in the foreground.
+  let milliseconds = timingMilliseconds(interval)
+  if count < 1 or count > maxKeyRepeats or
+      (count > 1 and milliseconds > maxTimedDelayMs div (count - 1)):
+    raise newException(ValueError, "Expected 1 to 1000 taps with at most 60 seconds of delay")
+  for i in 0 ..< count:
+    if i != 0:
+      pauseKeyTiming(milliseconds)
+    tapKey(key)
 
 proc sendText*(text: string) =
   ## Insert literal UTF-8 as UTF-16 keyboard packets into the foreground

@@ -39,7 +39,24 @@ suite "keyboard input preflight":
     sendText("")
     sendChord([])
 
+  test "timed operations reject invalid keys, counts and durations before input":
+    let key = virtualKey(0x41)
+    expect ValueError:
+      holdKey(default(VirtualKey), initDuration())
+    expect ValueError:
+      holdKey(key, initDuration(nanoseconds = -1))
+    expect ValueError:
+      holdKey(key, initDuration(seconds = 60, nanoseconds = 1))
+    for count in [low(int), 0, 1_001, high(int)]:
+      expect ValueError:
+        repeatKey(key, count)
+    expect ValueError:
+      repeatKey(key, 1, initDuration(milliseconds = -1))
+    expect ValueError:
+      repeatKey(key, 3, initDuration(seconds = 30, nanoseconds = 1))
+
 when defined(nimahkKeyboardTestSeam):
+  import std/strutils
   import winim/lean
 
   type
@@ -48,9 +65,11 @@ when defined(nimahkKeyboardTestSeam):
     SendTrace = ref object
       replies: seq[int]
       calls: seq[seq[RecordedEvent]]
+      pauses: seq[int]
 
   proc recordSends(replies: openArray[int];
-                   keyState: KeyboardTestKeyState = nil): SendTrace =
+                   keyState: KeyboardTestKeyState = nil;
+                   pause: KeyboardTestPause = nil): SendTrace =
     let trace = SendTrace(replies: @replies)
     configureKeyboardTest(proc(events: openArray[INPUT]): int =
       let index = trace.calls.len
@@ -66,7 +85,11 @@ when defined(nimahkKeyboardTestSeam):
           SetLastError(ERROR_ACCESS_DENIED)
         else:
           SetLastError(ERROR_INVALID_PARAMETER)
-    , keyState)
+    , keyState, proc(milliseconds: int) =
+      trace.pauses.add milliseconds
+      if pause != nil:
+        pause(milliseconds)
+    )
     trace
 
   proc packet(key, scan: int; flags = 0): RecordedEvent =
@@ -163,3 +186,78 @@ when defined(nimahkKeyboardTestSeam):
           check error.errorCode == ERROR_ACCESS_DENIED
         check caught
         check trace.calls == @[unicodePacket, @[release]]
+
+  suite "timed keyboard input":
+    teardown:
+      configureKeyboardTest(nil)
+
+    let key = virtualKey(0x41)
+    let down = packet(0x41, 0)
+    let up = packet(0x41, 0, KEYEVENTF_KEYUP)
+
+    test "hold owns the press during the rounded delay":
+      var trace: SendTrace
+      trace = recordSends([1, 1], pause = proc(milliseconds: int) =
+        check milliseconds == 2
+        check trace.calls == @[@[down]]
+      )
+      holdKey(key, initDuration(microseconds = 1_001))
+      check trace.calls == @[@[down], @[up]]
+      check trace.pauses == @[2]
+
+    test "held keys and failed presses never trigger a release":
+      let held = recordSends([], proc(code: int32): bool = code == 0x41)
+      expect KeyboardInputError:
+        holdKey(key, initDuration(milliseconds = 1))
+      check held.calls.len == 0
+      check held.pauses.len == 0
+
+      let failed = recordSends([0])
+      expect KeyboardInputError:
+        holdKey(key, initDuration(milliseconds = 1))
+      check failed.calls == @[@[down]]
+      check failed.pauses.len == 0
+
+    test "a failed hold release is retried and the initial failure is reported":
+      for repair in 0 .. 1:
+        let trace = recordSends([1, 0, repair])
+        var caught = false
+        try:
+          holdKey(key, initDuration())
+        except KeyboardInputError as error:
+          caught = true
+          check error.errorCode == ERROR_INVALID_PARAMETER
+          check error.failedReleases == 1 - repair
+        check caught
+        check trace.calls == @[@[down], @[up], @[up]]
+        check trace.pauses.len == 0
+
+    test "a delay exception stays primary when releasing also fails":
+      let primary = newException(IOError, "Delay failed")
+      let trace = recordSends([1, 0, 0], pause = proc(milliseconds: int) =
+        raise primary
+      )
+      var caught = false
+      try:
+        holdKey(key, initDuration(milliseconds = 5))
+      except IOError as error:
+        caught = true
+        check error == primary
+        check error.msg.contains("Delay failed")
+        check error.msg.contains("retrying key release also failed")
+      check caught
+      check trace.calls == @[@[down], @[up], @[up]]
+      check trace.pauses == @[5]
+
+    test "repeat pauses between complete tagged taps only":
+      let trace = recordSends([2, 2, 2])
+      repeatKey(key, 3, initDuration(seconds = 30))
+      check trace.calls == @[@[down, up], @[down, up], @[down, up]]
+      check trace.pauses == @[30_000, 30_000]
+
+    test "repeat stops after the first failed tap and cleans it up":
+      let trace = recordSends([1, 1])
+      expect KeyboardInputError:
+        repeatKey(key, 3, initDuration(milliseconds = 10))
+      check trace.calls == @[@[down, up], @[up]]
+      check trace.pauses.len == 0
