@@ -1,5 +1,6 @@
 ## Start on an isolated interactive desktop and wait for READY on stdout.
 ## The title is "NimAHK native fixture <pid>" and the edit control ID is 101.
+## Clicking the button (ID 201) writes "fixture button invoked" to that edit.
 ## Post WM_CLOSE to the verified window for a normal exit. The fixture
 ## otherwise exits with status 2 after its 60-second lifetime.
 
@@ -8,9 +9,12 @@ import winim/lean
 
 const
   editId = 101'i32
+  buttonId = 201'i32
   lifetimeTimer = UINT_PTR(1)
   lifetimeMs = 60_000'i32
   timeoutExit = 2
+
+let invokedText = newWideCString("fixture button invoked")
 
 proc fixtureProc(hwnd: HWND; message: UINT; wParam: WPARAM;
                  lParam: LPARAM): LRESULT {.stdcall.} =
@@ -19,6 +23,15 @@ proc fixtureProc(hwnd: HWND; message: UINT; wParam: WPARAM;
     let edit = GetDlgItem(hwnd, editId)
     if edit != 0:
       discard SetFocus(edit)
+  of WM_COMMAND:
+    let sender = HWND(lParam)
+    if int32(LOWORD(DWORD(wParam))) == buttonId and
+        HIWORD(DWORD(wParam)) == BN_CLICKED and sender != 0 and
+        GetDlgItem(hwnd, buttonId) == sender and GetParent(sender) == hwnd:
+      let edit = GetDlgItem(hwnd, editId)
+      if edit != 0:
+        discard SetWindowTextW(edit, invokedText)
+      return 0
   of WM_DESTROY:
     PostQuitMessage(0)
     return 0
@@ -60,6 +73,13 @@ proc runFixture(): int =
     window, HMENU(editId), instance, nil)
   if edit == 0:
     raiseOSError(osLastError(), "CreateWindowExW (edit)")
+
+  let button = CreateWindowExW(0, newWideCString("BUTTON"),
+    newWideCString("Invoke fixture button"),
+    WS_CHILD or WS_VISIBLE or WS_TABSTOP or BS_PUSHBUTTON, 16, 52, 180, 28,
+    window, HMENU(buttonId), instance, nil)
+  if button == 0:
+    raiseOSError(osLastError(), "CreateWindowExW (button)")
 
   let started = GetTickCount64()
   if SetTimer(window, lifetimeTimer, lifetimeMs, nil) == 0:

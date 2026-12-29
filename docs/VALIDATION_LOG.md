@@ -103,3 +103,15 @@ The hotstring matcher suite passed all eight cases via nim c -r --path:src (exit
 The keyboard timing suite passed all 18 cases under -d:nimahkKeyboardTestSeam (exit 0, 6860 ms). Its example compiled and ran the usage-only path (exit 0, 4528 ms). The remap example passed its usage-only path after startup sampling and destination release ownership corrections (exit 0, 3589 ms). No hook was installed and no input was injected. Hook dispatch, hold and repeat delivery remain pending on a disposable interactive desktop.
 
 The original wNim 1.0.0 scratch import also failed under nim c --compileOnly --hints:off --errorMax:1 (exit 1, 10123 ms) with the same HashSet[None] error. This rules out a failure specific to nim check. The isolated source adaptation and installed dependency constraints described above are unchanged.
+
+Follow-up installed-package verification used a git archive of M1-G commit 0e94646, isolated from subsequent changes. nimble install --offline -y exited 0 in 3346 ms. External release builds and default invocations for hotstrings, remap and keyboard used installed paths and separate caches (exit 0 in 4209 ms, 5635 ms and 5705 ms respectively). No hook or real input ran.
+
+## M2-A · public controls, UI Automation, dialogs and monitor geometry
+
+The controls, scoped UIA selector, monitor and dialog examples compiled and ran their usage paths (exit 0 in 5135 ms, 6914 ms, 5466 ms and 5235 ms respectively). Pixel search passed nim check in 2600 ms. The monitor build initially found a naming collision with the native structure, and the dialog build initially found missing explicit return expressions. Both were corrected.
+
+The owned Win32 fixture harness built in 5595 ms and ran in 230 ms with exit 0. It used nimahk/controls to find Edit 101, read empty text, write and read back a Unicode sample including a non-BMP character, clear the control, and verify it empty. The scoped UIA fixture harness built in 6891 ms and ran in 308 ms with exit 0. A separate read-only monitor probe verified nonempty enumeration, combined bounds, primary and nearest lookup (exit 0, 4565 ms). No user desktop pixels were sampled, no dialogs were opened, and no synthetic input was sent.
+
+The revised native fixture added Button 201 and rebuilt at the stable path (exit 0, 4107 ms). The existing window and Edit lifecycle harness passed against it (exit 0, 360 ms). The extended UIA harness built in 6512 ms and passed in 2388 ms, including unsupported and missing matches, an accepted Invoke request, and an exact change to the owned Edit via Button 201.
+
+M2-A nimble install --offline -y exited 0 in 1750 ms. The same public API harness, copied outside the checkout and built with -d:release and only explicit installed NimAHK and WinIM paths, compiled in 7596 ms and passed the owned fixture in 287 ms. The 357040-byte executable's static import table listed KERNEL32.dll and msvcrt.dll. Clean-host execution, modal dialogs and user-input delivery remain pending.

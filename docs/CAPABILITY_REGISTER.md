@@ -1,5 +1,30 @@
 # NimAHK capability register
 
+## Public API acceptance evidence
+
+Each row describes the strongest recorded evidence for that capability family. A usage run exercises startup and argument handling. An installed consumer establishes local package and executable evidence. Clean-host standalone deployment remains pending. See the [validation log](VALIDATION_LOG.md) for commands and results.
+
+| Capability | Static build | Automated tests | Public example execution | Owned Windows fixture or other scoped native result | Interactive desktop status | Installed package and deployment |
+| --- | --- | --- | --- | --- | --- | --- |
+| Condition waits | Built | Three wait cases passed | Functional wait returned true | Windows-host wait and timeout tests | No interactive action required for synchronous wait | Umbrella consumer ran locally |
+| Timers and scheduling | Built | Five scheduler cases passed | Functional timer example ran to completion | Scheduler execution on Windows | Scheduler behavior under desktop message traffic pending | External installed timer consumer ran |
+| Window discovery and state | Built | Enumeration, missing target and invalid handle checks passed | Class/PID example usage ran | Owned lookup, visibility, topmost and reversible opacity passed | Activation, move and resize delivery pending | Installed release consumer exercised enumeration locally |
+| Process lifecycle | Built | Example self-test asserts native checks | Functional self-test ran | Owned child launch, Unicode and quoted arguments, timeouts and termination passed | No interactive action required for owned-child checks | Installed release consumer exercised snapshots locally |
+| Single instance | Built | Example self-test asserts native checks | Functional self-test ran | Exclusion and release passed across a disposable parent and child | No interactive action required for reservation checks | Selective import and safe close exercised by installed release consumer |
+| Global and contextual hotkeys | Built | Controlled queued dispatch, replacement and isolation assertions passed | Global/contextual example usage ran | Registration, conflicts, removal, contextual refresh and controlled dispatch passed | OS-triggered callback delivery pending | Selective import and safe close exercised locally |
+| Keyboard input | Built | 18 simulated tests passed, including timed input, Unicode packets and recovery | Example usage ran | Actual SendInput delivery to owned edit pending | Unicode, modifier and hold/repeat delivery pending on isolated desktop | Installed release example usage ran locally |
+| Mouse input | Built | Coordinate checks in native harness | Example usage ran. Explicit cursor read passed under desktop account | Owned HWND mapping, signed offsets, round trips and overflow checks passed | Motion, click, drag and scroll delivery pending | Installed release consumer exercised coordinate mapping locally |
+| Hotstring matching | Built | Eight application-fed matcher cases passed | Functional proposed expansion ran | Global text source and replacement pending | Global delivery pending | Installed release example ran locally |
+| Keyboard remapping | Built | Dedicated hook checks pending | Example usage ran | Hook installation, delivery and cleanup pending | Isolated input desktop required | Installed release example usage ran locally |
+| Clipboard text | Built | Guarded private-station fixture compiled | Example usage ran | Read/write/clear, contention, change detection and transactions pending. Private station creation denied | Isolated clipboard environment required | Installed release example usage ran locally |
+| Classic controls | Built | Native harness assertions passed | Example usage ran | Owned cross-process Unicode edit lookup, write/read and clear passed | Synthetic input was unnecessary for tested control messages | Installed consumer and deployment pending |
+| UI Automation selectors and Invoke | Built | Native harness assertions passed | Example usage ran, public harness exercised selectors and Invoke | Owned ID, class, type and missing selector checks passed. Invoke updated Edit 101 through Button 201 | Inspector interactions pending | External installed release consumer completed native fixture, clean-host deployment pending |
+| Monitors | Built | Native geometry probe assertions passed | Monitor-list command ran | Enumeration, primary/nearest lookup and bounds passed | Read-only geometry verified | Installed consumer and deployment pending |
+| Pixel access and search | Static check passed | Dedicated cases pending | Pending | Owned pixel read and search pending | Scoped pixel sampling pending | Installed consumer and deployment pending |
+| Dialogs | Built | Automated checks pending | Example usage ran | Modal behavior and cancellation pending | Disposable interactive modal checks pending | Installed consumer and deployment pending |
+
+## Historical source inventory
+
 This source inventory describes the starting point at `de1644b`. Existing code, API surface, examples, tests, and native evidence are distinct. The APIs below are legacy module exports or TOML actions. This revision has no `nimahk` umbrella or selective import namespace. Listed examples and tests have been identified by inspection. See [validation results](VALIDATION_LOG.md) for execution evidence.
 
 | Capability | Implementation and API | Example or automated coverage | Gaps |

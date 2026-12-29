@@ -1,6 +1,7 @@
 ## Run with the separately built fixture executable on an isolated desktop.
 import std/[os, osproc]
 import winim/lean
+import nimahk/controls
 import nimahk/mouse
 import nimahk/waits
 import nimahk/windows
@@ -13,6 +14,20 @@ const
 
 proc windowProcess(window: HWND): DWORD =
   discard GetWindowThreadProcessId(window, addr result)
+
+proc checkEditText(window, edit: HWND; pid: int) =
+  let discovered = findChildControl(window, "Edit", some(editId))
+  doAssert discovered.isSome, "Expected to discover the fixture Edit by class and ID"
+  let control = discovered.get
+  doAssert control.handle == edit and windowProcess(control.handle) == DWORD(pid)
+  doAssert findChildControl(window, "Edit", some(editId + 1'i32)).isNone
+  doAssert getControlText(control) == "", "Fixture edit should start empty"
+
+  const text = "Fixture: \u03A9 \u{1F98A}"
+  setControlText(control, text)
+  doAssert getControlText(control) == text, "Fixture Edit should round-trip Unicode text"
+  setControlText(control, "")
+  doAssert getControlText(control) == "", "Fixture Edit should be empty after clearing"
 
 proc checkMouseCoordinates(window, edit: HWND) =
   let origin: MousePoint = (0, 0)
@@ -177,6 +192,7 @@ proc checkFixture(executable: string) =
 
   if not child.running or windowProcess(window) != DWORD(pid):
     raise newException(IOError, "Fixture window disappeared before window control checks")
+  checkEditText(window, edit, pid)
   checkMouseCoordinates(window, edit)
   checkWindowControls(window, pid)
   checkWindowOpacity(window)
@@ -195,7 +211,7 @@ proc checkFixture(executable: string) =
     raise newException(IOError, "Fixture did not exit after WM_CLOSE")
   if status != 0:
     raise newException(IOError, "Fixture exited with status " & $status)
-  echo "Verified fixture readiness, Unicode edit control, coordinates, window controls, opacity, and WM_CLOSE shutdown"
+  echo "Verified fixture readiness, Unicode edit text, coordinates, window controls, opacity, and WM_CLOSE shutdown"
 
 when isMainModule:
   if paramCount() != 1:

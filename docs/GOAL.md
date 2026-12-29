@@ -207,13 +207,24 @@ Every completed capability must have:
 1. A working implementation.
 2. A usable public API.
 3. Automated tests where practical.
-4. A compilable usage example.
+4. A representative compiled Nim example that exercises the public API.
 5. Documentation of limitations.
 6. Native Windows validation where required.
 
-Use a controlled test application for destructive or input-sensitive automation tests.
+Track six distinct verification levels in the capability register and record command results in the validation log:
 
-Do not run experimental automation against unrelated applications or real workplace data.
+1. Static type checking or compilation.
+2. Automated unit tests, including whether Windows calls were simulated.
+3. Execution of a compiled public API example, with the exercised path identified.
+4. Native Windows integration against disposable, owned fixtures.
+5. Interactive desktop checks where behavior depends on input delivery, focus, hooks, or GUI interaction.
+6. Installed-package consumer and standalone deployment checks, with local execution and clean-host evidence recorded separately.
+
+Compilation and usage-only runs establish build and startup evidence. Validate functional behavior through ordinary public APIs wherever the applicable native gate can be exercised safely.
+
+Use a disposable Windows fixture with predictable windows, controls, edit data and behavior. Use isolated test data for clipboard operations. Confirm interactive desktop access and any required session or station isolation before testing input, focus, hooks or modal GUI behavior. Keep tests confined to owned fixtures. Preserve personal clipboard contents, unrelated applications, workplace applications and Windows security boundaries.
+
+Use the coordinator-controlled build and desktop slots for targeted checks and coherent native batches. Record the exact blocker when a gate cannot run safely and keep that gate pending. Retry when new evidence changes the conditions. Continue independent approved work when a desktop gate is unavailable.
 
 ## Execution and tracking
 

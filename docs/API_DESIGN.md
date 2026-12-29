@@ -108,3 +108,29 @@ Import `nimahk/hotstrings` to match committed UTF-8 text supplied by your applic
 Import `nimahk/remap`. `startRemapper(mappings)` installs one low-level Windows keyboard hook per process for one to 127 explicit source and destination virtual-key pairs. Each code can appear only once across all pairs. Generic Shift, Ctrl and Alt codes require the corresponding left or right code. Keys sharing a virtual-key code, such as the two Enter keys, are indistinguishable.
 
 Pump Windows messages and call `checkRemapError()` and `close()` on the owning thread. The callback tracks configured keys, passes unrelated events through and skips injected events. A failed synthetic send can be reported by `checkRemapError()`. Closing attempts to release destinations still held by the remapper, and cleanup can be retried on the same thread after an error. Prefer closing with configured keys released. Windows can remove a stalled hook, and input can interleave with startup and cleanup. [Remapping example](../examples/remap.nim)
+
+## Classic Windows controls
+
+Import `nimahk/controls`. `findChildControl(parent, className = "", controlId = none(int32))` finds the first matching immediate child of a top-level window. An empty class or absent ID omits that filter. The returned `Option[ControlInfo]` contains a borrowed handle and a snapshot of its parent, class and ID. Use it only while the intended window is alive. Windows can recycle handles.
+
+`getControlText(control)` and `setControlText(control, text)` use system text messages for a standard Unicode Edit in another process. They recheck the target, refuse password controls and support up to 65,536 UTF-16 units. The timeout defaults to 250 milliseconds per message and accepts positive durations up to 60 seconds. A timeout reported by Windows raises `ControlTimeoutError`. A timed-out write may still have changed the target, so verify its state before any retry. [Control discovery example](../examples/controls.nim)
+
+## UI Automation selectors
+
+Import `nimahk/uia`. `openUia()` enters the current thread's multithreaded COM apartment and returns a `UiaSession`. An existing single-threaded apartment raises `UiaError`. Prefer a dedicated UI Automation thread and call `close(session)` on that thread before it exits.
+
+`findControl(session, window, selector, scope = uiaChildren)` searches beneath the supplied HWND. `UiaSelector` combines nonempty `automationId` and `className` and nonzero `controlType` with AND. Use `uiaDescendants` to opt into deeper traversal. The returned `Option[UiaMatch]` carries metadata, including `canInvoke`, without live COM references. Provider calls are synchronous and have no caller-supplied wall-clock timeout. Handles and provider metadata can change between calls. [UI Automation selector example](../examples/uia_selectors.nim)
+
+`invokeControl(session, window, selector, scope = uiaChildren)` resolves the element again and requests its Invoke pattern. It returns `uiaInvoked`, `uiaNotFound`, or `uiaInvokeUnsupported`. COM failures raise `UiaError`. A successful request can complete asynchronously in the target application. Verify the expected effect separately.
+
+## Monitors and pixels
+
+Import `nimahk/monitors` for signed virtual-screen coordinates in the caller's DPI context. `listMonitors()` returns monitor bounds, work areas and the primary flag. `primaryMonitor()` returns an optional primary monitor. `nearestMonitor(point)` returns the containing or nearest monitor when available. `virtualDesktopBounds()` returns the optional enclosing rectangle, which can contain gaps. Borrowed monitor handles can become invalid when the display configuration changes. [Monitor example](../examples/monitors.nim)
+
+Import `nimahk/pixels`. `pixelColor(point)` returns an optional RGB tuple for a point on the current desktop. The result reflects what GDI can read, including occlusion. `findPixel(region, target, tolerance = 0)` searches an explicit positive-sized rectangle in row order and returns the first matching point. The search allows at most 65,536 samples and a per-channel tolerance from 0 to 255. It skips unavailable points. Windows can change screen contents during the search.
+
+## Windows dialogs
+
+Import `nimahk/dialogs`. `messageBox(owner, text, title, buttons, icon)` displays a modal message box and returns a typed `MessageChoice`. Supply a live owner HWND on the calling thread or `noDialogOwner` for an unowned dialog. A cancelable box can return `messageCancel`.
+
+`openFileDialog(owner, title, filters)` and `saveFileDialog(owner, title, suggestedName, filters)` return an optional UTF-8 filesystem path. Cancellation returns `none`, and Windows and COM failures raise `OSError` or its `DialogError` subtype. The file dialogs balance single-threaded COM initialization on the calling thread, preserve the working directory and suppress recent-file entries. The save dialog prompts on existing files and returns a path for the caller to write. [Dialog example](../examples/dialogs.nim)

@@ -51,3 +51,7 @@ Added contextual hotkeys with explicit owner-thread refresh, reversible opacity 
 ## M1-G · input timing and matching
 
 Added bounded keyboard hold/repeat, an application-fed hotstring matcher, opt-in key remapping and migration recipes. All 18 simulated keyboard tests and eight hotstring matcher tests passed. The remapper compiled and its default usage path ran without installing a hook. Native remapping, global hotstring source and delivery, clipboard private-station tests and clean-host deployment remain open. Continue with bounded native-aware input work and independent advanced capabilities where those desktop gates do not apply.
+
+## M2-A · controls, UI Automation and runtime acceptance
+
+Added selective classic Unicode Edit operations, scoped UIA selection and Invoke, monitor and bounded pixel APIs, and typed Windows dialogs. Extended the disposable window with Button 201 and verified discovery, Unicode Edit round-trip, and actual Invoke side effect through public APIs. The release UIA consumer repeated the same native check against installed imports outside the checkout. The six-level runtime policy and per-capability evidence matrix now distinguish compilation, tests, example execution, native owned fixtures, interactive tests and deployment. Modal dialogs, real desktop input, clipboard in a private station, pixel samples and clean-host deployment remain pending.
