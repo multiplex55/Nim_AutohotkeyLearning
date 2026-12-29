@@ -1,20 +1,18 @@
-import std/[options, os, strformat, tables, times]
+import std/[options, tables, times]
 
 import ./core/[logging, runtime_context, scheduler, platform_backend]
-import ./features/[actions, config_loader, key_parser, plugins, window_target_state]
-import ./cli/arguments
+import ./features/[actions, config_loader, key_parser]
 
-import ./platform/windows/backend as winBackend
-import ./features/win_automation/windows_helpers
-import ./features/uia/uia_plugin
-import ./features/uia/uia_demo
+when isMainModule:
+  import std/[os, strformat]
+  import ./cli/arguments
+  import ./features/[plugins, window_target_state]
+  import ./features/uia/[uia_plugin, uia_demo]
+  import ./features/win_automation/windows_helpers
+  import ./platform/windows/backend as winBackend
 
-# const DEFAULT_CONFIG = "examples/hotkeys.toml"
-const DEFAULT_CONFIG = "examples/simple_hotkeys_uia_helper.toml"
-# const DEFAULT_CONFIG = "examples/minimal.toml"
+  const DEFAULT_CONFIG = "examples/simple_hotkeys_uia_helper.toml"
 
-import ./platform/windows/windows as win
-import ./features/uia/uia as uia
 
 proc buildCallback(cfg: HotkeyConfig, registry: ActionRegistry,
     ctx: var RuntimeContext): HotkeyCallback =
@@ -135,46 +133,46 @@ proc registerConfiguredHotkeys*(
         [("keys", hk.keys), ("error", e.msg)]
       )
 
-proc setupHotkeys(configPath: string): bool =
-  var logger = newLogger()
-  var scheduler = newScheduler(logger)
-  let backend: PlatformBackend = winBackend.newWindowsBackend()
-  let statePath = deriveStatePath(configPath)
-
-  var registry = newActionRegistry(logger)
-  registerBuiltinActions(registry)
-
-  # Explicit type keeps nimsuggest from getting confused about fields like
-  # loggingLevel / structuredLogs / hotkeys.
-  let config: ConfigResult = loadConfig(configPath, logger)
-
-  var targets = config.windowTargets
-  loadWindowTargetState(statePath, targets, logger)
-
-  var runtime = RuntimeContext(
-    logger: logger,
-    scheduler: scheduler,
-    backend: backend,
-    windowTargets: targets,
-    windowTargetStatePath: some(statePath)
-  )
-
-  var pluginManager = newPluginManager(logger)
-  pluginManager.registerPlugin(newUiaPlugin(), registry, runtime)
-  pluginManager.registerPlugin(newWindowsHelpers(), registry, runtime)
-
-  if config.loggingLevel.isSome:
-    logger.setLogLevel(config.loggingLevel.get())
-  logger.structured = config.structuredLogs
-
-  discard registerConfiguredHotkeys(config, backend, registry, runtime)
-
-  echo "Entering message loop. Press configured exit hotkey to quit."
-  backend.runMessageLoop(scheduler)
-  pluginManager.shutdownPlugins(runtime)
-  result = true
-
 when isMainModule:
+  proc setupHotkeys(configPath: string): bool =
+    var logger = newLogger()
+    var scheduler = newScheduler(logger)
+    let backend: PlatformBackend = winBackend.newWindowsBackend()
+    let statePath = deriveStatePath(configPath)
+
+    var registry = newActionRegistry(logger)
+    registerBuiltinActions(registry)
+
+    # Explicit type keeps nimsuggest from getting confused about fields like
+    # loggingLevel / structuredLogs / hotkeys.
+    let config: ConfigResult = loadConfig(configPath, logger)
+
+    var targets = config.windowTargets
+    loadWindowTargetState(statePath, targets, logger)
+
+    var runtime = RuntimeContext(
+      logger: logger,
+      scheduler: scheduler,
+      backend: backend,
+      windowTargets: targets,
+      windowTargetStatePath: some(statePath)
+    )
+
+    var pluginManager = newPluginManager(logger)
+    pluginManager.registerPlugin(newUiaPlugin(), registry, runtime)
+    pluginManager.registerPlugin(newWindowsHelpers(), registry, runtime)
+
+    if config.loggingLevel.isSome:
+      logger.setLogLevel(config.loggingLevel.get())
+    logger.structured = config.structuredLogs
+
+    discard registerConfiguredHotkeys(config, backend, registry, runtime)
+
+    echo "Entering message loop. Press configured exit hotkey to quit."
+    backend.runMessageLoop(scheduler)
+    pluginManager.shutdownPlugins(runtime)
+    result = true
+
   let cli =
     try:
       parseCliArgs(commandLineParams())
@@ -192,8 +190,3 @@ when isMainModule:
     echo &"Config file {configPath} not found."
   else:
     discard setupHotkeys(configPath)
-
-
-  
-
-

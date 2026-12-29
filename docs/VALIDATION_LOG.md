@@ -151,3 +151,59 @@ Native IPC built in 5662 ms and ran in 136 ms, verifying endpoint exclusivity, a
 M2-D nimble install --offline -y exited 0 in 1922 ms. Release fixture builds outside the checkout used explicit installed NimAHK and WinIM paths. IPC, system facts and virtual desktops built in 5935, 5773 and 6667 ms, and passed in 68, 129 and 179 ms respectively. An initial IPC invocation omitted the opt-in flag due to the wrapper's argument handling and printed usage before the corrected run. Clean-host deployment remains pending.
 
 The Windows x64 release benchmark built in 7790 ms with a fresh cache and in 3480 ms incrementally. Its 440421-byte executable reported eleven samples after three warmups. With one owned fixture window visible, medians were 4018 ns for window enumeration, 148 ns for a due cooperative timer tick, 4868 ns for controlled posted-hotkey dispatch, and 8.452 ms for owned self-child launch through exit. The child showed zero measured CPU ticks across three roughly 250 ms idle samples and working set 4427776–4452352 bytes. The initial empty-desktop run is not representative of populated enumeration. These are local baselines, with actual input, clipboard and OS-triggered hotkey latency unmeasured.
+
+## One-shot Windows compilation benchmark
+
+Measured complete `nim c` invocations on eight logical processors using Nim 2.4.4, Windows amd64, ORC, default debug optimization and `-d:release` for release. GCC 11.1.0 and GNU ld 2.36.1 are the repository baseline. Clang 23.1.7 targeted MinGW with `--cc:clang --passC:--target=x86_64-w64-windows-gnu --passL:--target=x86_64-w64-windows-gnu`. Its default driver and explicit `-fuse-ld=lld` both resolved to LLD, so they count as one backend. Nimble 0.28.1 reported its version and a sandbox write error for its per-user metadata. The timed runs used explicit WinIM 4.0.0 and parsetoml 0.7.2 paths. The installed ccache 4.3 was outside the compiler invocation.
+
+Times are median seconds for three serial invocations per cell, with `--parallelBuild:0`. Cold means an empty Nim cache for that target and profile, with ordinary OS file caching. The small workload was `examples/systeminfo.nim`. The larger workload was `tests/test_hotkey_setup.nim`, which imports the TOML runner and uses a simulated hotkey backend. Each change was made in a disposable source copy. The small edit added a runtime marker to the entry point. The shared edit added a marker to the common WinIM lean import, then a separate build restored the original before the entry-point edit.
+
+| Backend and target | Cold debug | Warm | Small edit | Shared edit | Cold release | Release edit | Test compilation |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| GCC · example | 4.62 | 2.93 | 3.26 | 4.09 | 5.35 | 3.18 | — |
+| Clang + LLD · example | 3.84 | 2.89 | 3.17 | 3.50 | 4.34 | 3.08 | — |
+| GCC · test | 28.00 | 21.70 | 22.34 | 23.14 | — | — | 28.00 |
+| Clang + LLD · test | 24.70 | 21.93 | 21.92 | 22.54 | — | — | 24.70 |
+
+Clang shortened cold builds by 12–19% and the small example's shared-module rebuild by 15%. Its ordinary small edits were 2–3% faster. Warm builds were within 1.4% in either direction. Both backends compiled and launched the example and passed the existing hotkey setup test. Debug and release example binaries printed the entry-point marker after recompilation, and both debug workloads reflected the shared-module edit. The caches were disjoint by backend, profile, target, mode and trial, with independent C object and link commands. Warm invocations rewrote the executable even when object files were reused.
+
+| GCC C compile workers | Cold test | Small test rebuild |
+| --- | ---: | ---: |
+| 1 | 39.60 | 21.63 |
+| 2 | 31.52 | 22.81 |
+| 4 | 29.01 | 21.69 |
+| Automatic | 27.80 | 22.27 |
+
+Four workers came within 1.21 seconds of automatic on the median cold test build. Use two workers for concurrent incremental development, where the frontend dominates elapsed time, and automatic for a dedicated cold build. Four workers are a useful middle ground for occasional cold builds during concurrent work.
+
+The focused Zig 0.17.1 comparison used `zig cc -target x86_64-windows-gnu` with isolated Nim and Zig caches. Its larger test built cold in 94.47 s, warm in 22.65 s and after an entry-point edit in 23.18 s. The cold run included first-use Zig runtime compilation. The test passed. Clang + LLD was faster in each measured case, and Zig did not improve rebuilds.
+
+Nim 2.4.4's experimental `--ic:on` produced these debug timings. The example figures are medians of three runs. The larger test values are one cold run and spot measurements from separate automatic and four-worker runs. The shared edit followed an entry-point edit in the initial run. Follow-up edits at four workers were measured independently with restoration checks.
+
+| GCC with `--ic:on` | Cold | Warm | Entry edit | Leaf edit | Shared edit |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Example, automatic | 32.36 | 0.52 | 2.05 | — | 3.89 |
+| Test, automatic | 95.76 | 1.00 | 5.23 | — | 6.16 |
+| Test, four workers | — | 0.82 | 5.12 | 5.56 | 5.31 |
+
+Warm IC runs left the executable timestamp intact. The larger test passed and all three edit markers appeared. Restoring the entry point and the CLI argument leaf removed their markers. Restoring WinIM lean returned exit 0 but left the removed marker in generated C and in the executable. The restored source had the same SHA-256 as the installed source. Keep experimental IC disabled for routine builds on this toolchain.
+
+`nim check` on the original test took 22.55 and 22.34 s. Spot runs took 23.82 s with `nim c --compileOnly:on`, 23.79 s with `--noLinking:on`, and 23.67 s with a normal unchanged build. That normal invocation queued zero C compilations in its build JSON. Replaying its GCC link command took 0.43 s. Nim's normal C backend skips cached object compilations and then invokes the linker unconditionally. `nim check` safely skips object generation and linking for semantic-only validation. The measurements place most of the cost in frontend work, with code generation and cache validation too close to run-to-run variance to isolate. The compile-time VM profiler's largest reported inclusive entries were 0.14 and 0.13 CPU seconds in WinIM helpers. That profile measures VM execution and cannot attribute all expansion-related semantic work.
+
+Standalone `nim check` probes took 3.86 s for WinIM lean and 8.90 s for full WinIM. Switching the legacy Windows process backend to lean plus Toolhelp32 in the disposable tree reduced the larger test's semantic check to 20.42 s. That change alone still took 22.88 s for a warm build and 22.98 s after a small edit. The larger opportunity was to gate runner-only imports and startup code behind the existing `isMainModule` boundary so the simulated-backend test can import hotkey registration without compiling the Windows backend and UIA plugin.
+
+Both import changes were applied. With GCC, ordinary object caching and two C workers, the larger test compiled cold in 9.12 s, warmed to a 3.70 s median and picked up entry-point edits in a 4.03 s median. This reduced warm time by 83% and routine edit time by 82% versus the original GCC baseline. The test passed, including three edit-and-restore cycles that checked runtime markers in both directions. `nim check` took 2.90 and 2.88 s on the optimized test. The standalone runner compiled in 30.76 s and exited successfully with a missing disposable config path. Runner startup with a real configuration was outside this check.
+
+A disposable module importing the existing hotkey setup, CLI argument and wait suites ran all six cases in one executable. Its warm build took 3.78 s versus 8.58 s in total for the three separately cached binaries. This works for the sampled suites because their tests run at module initialization. The regular Nimble task still uses separate binaries, including the keyboard executable that needs its own seam define.
+
+From the repository root, the following reuses the verified local GCC debug cache. The dependency paths match the packages used in this benchmark.
+
+```powershell
+$winim = (Get-ChildItem nimcache/packages/pkgs2/winim-4.0.0-* -Directory).FullName
+$toml = (Get-ChildItem nimcache/packages/pkgs2/parsetoml-0.7.2-* -Directory).FullName
+$cache = 'nimcache/dev/nim244-gcc-orc-debug-hotkey-setup'
+nim c --cc:gcc --mm:orc --ic:off --parallelBuild:2 "--path:$winim" "--path:$toml" "--nimcache:$cache" "--out:$cache/bench.exe" tests/test_hotkey_setup.nim
+& "$cache/bench.exe"
+```
+
+Use `nim check --path:src "--path:$winim" "--path:$toml" tests/test_hotkey_setup.nim` for semantic-only feedback. Use `--parallelBuild:0` for the original automatic worker policy, or run the existing `nimble test --offline` task with its default settings. The repository still defaults to GCC. Give concurrent builds their own output and cache directories. Use separate directories for each backend, product, debug/release profile and incompatible configuration such as memory manager or test seam flags. Keep the caches between sessions.

@@ -12,7 +12,8 @@
 ##   - winim: Windows API bindings (nimble install winim)
 
 import std/[strutils, osproc]
-import winim ## <-- full winim, not winim/lean
+import winim/lean
+import winim/inc/tlhelp32
 
 type
   ## Basic information about a running process.
