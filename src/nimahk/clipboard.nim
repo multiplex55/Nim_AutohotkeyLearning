@@ -10,6 +10,11 @@ type
   ClipboardOwner* = HWND
   ClipboardSequence* = distinct uint32
   ClipboardTimeoutError* = object of OSError
+  ClipboardTextSnapshot* = object
+    ## A text-only snapshot for the current window station.
+    text*: Option[string]
+    sequence*: ClipboardSequence
+  ClipboardTextTransform* = proc(text: string): string {.closure.}
 
 const defaultClipboardTimeout* = initDuration(milliseconds = 250)
 
@@ -73,11 +78,7 @@ proc clear*(timeout = defaultClipboardTimeout) =
   defer: discard DestroyWindow(owner)
   clear(owner, timeout)
 
-proc getText*(timeout = defaultClipboardTimeout): Option[string] =
-  ## Read UTF-8 text. None means no Unicode text format is available.
-  ## Invalid clipboard data and Win32 failures raise OSError.
-  openClipboardWithTimeout(0, timeout)
-  defer: discard CloseClipboard()
+proc readOpenText(): Option[string] =
   if IsClipboardFormatAvailable(CF_UNICODETEXT) == 0:
     return none(string)
 
@@ -115,12 +116,28 @@ proc getText*(timeout = defaultClipboardTimeout): Option[string] =
     raiseOSError(osLastError(), "WideCharToMultiByte")
   some(value)
 
-proc setText*(text: string; owner: ClipboardOwner;
-              timeout = defaultClipboardTimeout) =
-  ## Replace clipboard contents with UTF-8 text. The owner must be a live
-  ## window on the calling thread. A failure after EmptyClipboard can leave
-  ## the clipboard empty.
-  requireClipboardOwner(owner)
+proc getText*(timeout = defaultClipboardTimeout): Option[string] =
+  ## Read UTF-8 text. None means no Unicode text format is available.
+  ## Invalid clipboard data and Win32 failures raise OSError.
+  openClipboardWithTimeout(0, timeout)
+  defer: discard CloseClipboard()
+  readOpenText()
+
+proc requireClipboardSequence(): ClipboardSequence =
+  result = clipboardSequence()
+  if uint32(result) == 0:
+    raise newException(OSError, "Clipboard sequence is unavailable")
+
+proc snapshotText*(timeout = defaultClipboardTimeout): ClipboardTextSnapshot =
+  ## Capture text and sequence under the same open. Capture the sequence
+  ## after reading because delayed text may be rendered during the read.
+  ## None in the text field means the Unicode text format is unavailable.
+  openClipboardWithTimeout(0, timeout)
+  defer: discard CloseClipboard()
+  result.text = readOpenText()
+  result.sequence = requireClipboardSequence()
+
+proc prepareText(text: string): HGLOBAL =
   if '\0' in text or text.len > int(high(int32)):
     raise newException(ValueError, "Expected clipboard text without NUL within the Win32 length limit")
 
@@ -133,33 +150,102 @@ proc setText*(text: string; owner: ClipboardOwner;
       raiseOSError(osLastError(), "MultiByteToWideChar")
 
   let bytes = (SIZE_T(length) + 1) * SIZE_T(sizeof(WCHAR))
-  var memory = GlobalAlloc(GMEM_MOVEABLE or GMEM_ZEROINIT, bytes)
-  if memory == 0:
+  result = GlobalAlloc(GMEM_MOVEABLE or GMEM_ZEROINIT, bytes)
+  if result == 0:
     raiseOSError(osLastError(), "GlobalAlloc")
+
+  try:
+    if length != 0:
+      let locked = GlobalLock(result)
+      if locked == nil:
+        raiseOSError(osLastError(), "GlobalLock")
+      defer: discard GlobalUnlock(result)
+      if MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+                             cast[LPCCH](text.cstring),
+                             int32(text.len), cast[LPWSTR](locked), length) == 0:
+        raiseOSError(osLastError(), "MultiByteToWideChar")
+  except CatchableError:
+    discard GlobalFree(result)
+    raise
+
+proc replaceText(text: Option[string]; owner: ClipboardOwner; timeout: Duration;
+                 expected: Option[ClipboardSequence]): Option[ClipboardSequence] =
+  requireClipboardOwner(owner)
+  var memory = if text.isSome: prepareText(text.get()) else: HGLOBAL(0)
   defer:
     if memory != 0:
       discard GlobalFree(memory)
 
-  if length != 0:
-    let locked = GlobalLock(memory)
-    if locked == nil:
-      raiseOSError(osLastError(), "GlobalLock")
-    defer: discard GlobalUnlock(memory)
-    if MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
-                           cast[LPCCH](text.cstring),
-                           int32(text.len), cast[LPWSTR](locked), length) == 0:
-      raiseOSError(osLastError(), "MultiByteToWideChar")
-
   openClipboardWithTimeout(owner, timeout)
   defer: discard CloseClipboard()
+  if expected.isSome and requireClipboardSequence() != expected.get():
+    return none(ClipboardSequence)
   if EmptyClipboard() == 0:
     raiseOSError(osLastError(), "EmptyClipboard")
-  if SetClipboardData(CF_UNICODETEXT, memory) == 0:
-    raiseOSError(osLastError(), "SetClipboardData")
-  memory = 0  # Windows owns the allocation after SetClipboardData succeeds.
+  if memory != 0:
+    if SetClipboardData(CF_UNICODETEXT, memory) == 0:
+      raiseOSError(osLastError(), "SetClipboardData")
+    memory = 0  # Windows owns the allocation after SetClipboardData succeeds.
+  if expected.isSome:
+    result = some(requireClipboardSequence())
+
+proc setText*(text: string; owner: ClipboardOwner;
+              timeout = defaultClipboardTimeout) =
+  ## Replace clipboard contents with UTF-8 text. The owner must be a live
+  ## window on the calling thread. A failure after EmptyClipboard can leave
+  ## the clipboard empty.
+  discard replaceText(some(text), owner, timeout, none(ClipboardSequence))
 
 proc setText*(text: string; timeout = defaultClipboardTimeout) =
   ## Use a temporary message-only owner for callers without a window.
   let owner = createClipboardOwner()
   defer: discard DestroyWindow(owner)
   setText(text, owner, timeout)
+
+proc replaceTextIfUnchanged*(text: string; expected: ClipboardSequence;
+                             owner: ClipboardOwner;
+                             timeout = defaultClipboardTimeout): Option[ClipboardSequence] =
+  ## Replace all clipboard formats with Unicode text if the sequence matches.
+  ## Use a sequence from the current window station. None means a conflict.
+  ## The resulting sequence is captured before releasing the clipboard.
+  ## A failure after emptying may leave the clipboard empty.
+  replaceText(some(text), owner, timeout, some(expected))
+
+proc replaceTextIfUnchanged*(text: string; expected: ClipboardSequence;
+                             timeout = defaultClipboardTimeout): Option[ClipboardSequence] =
+  let owner = createClipboardOwner()
+  defer: discard DestroyWindow(owner)
+  replaceTextIfUnchanged(text, expected, owner, timeout)
+
+proc restoreTextIfUnchanged*(snapshot: ClipboardTextSnapshot; expected: ClipboardSequence;
+                             owner: ClipboardOwner; timeout = defaultClipboardTimeout): bool =
+  ## Replace all current formats with the snapshot's Unicode text, or empty
+  ## the clipboard if the snapshot has no text. Use your write's sequence
+  ## from the same window station. False means the sequence has changed.
+  replaceText(snapshot.text, owner, timeout, some(expected)).isSome
+
+proc restoreTextIfUnchanged*(snapshot: ClipboardTextSnapshot; expected: ClipboardSequence;
+                             timeout = defaultClipboardTimeout): bool =
+  let owner = createClipboardOwner()
+  defer: discard DestroyWindow(owner)
+  restoreTextIfUnchanged(snapshot, expected, owner, timeout)
+
+proc transformTextIfUnchanged*(transform: ClipboardTextTransform; owner: ClipboardOwner;
+                               timeout = defaultClipboardTimeout): Option[ClipboardSequence] =
+  ## Call transform outside the open clipboard and replace all formats with
+  ## Unicode text only if the sequence still matches. None means absent text
+  ## or a conflict. The callback is called at most once, including for empty
+  ## text. Timeout applies separately to each open.
+  if transform == nil:
+    raise newException(ValueError, "Expected a clipboard text transform")
+  requireClipboardOwner(owner)
+  let snapshot = snapshotText(timeout)
+  if snapshot.text.isNone:
+    return none(ClipboardSequence)
+  replaceTextIfUnchanged(transform(snapshot.text.get()), snapshot.sequence, owner, timeout)
+
+proc transformTextIfUnchanged*(transform: ClipboardTextTransform;
+                               timeout = defaultClipboardTimeout): Option[ClipboardSequence] =
+  let owner = createClipboardOwner()
+  defer: discard DestroyWindow(owner)
+  transformTextIfUnchanged(transform, owner, timeout)

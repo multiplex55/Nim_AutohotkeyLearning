@@ -43,3 +43,7 @@ Selective keyboard, hotkey and process modules landed alongside window class/PID
 ## M1-E · mouse, lifecycle and clipboard updates
 
 Added selective mouse coordinate and input APIs, a session-local single-instance guard, and clipboard sequence waits and clear. Verified mouse coordinates against the owned native fixture and instance exclusion with a disposable child. Simulated keyboard recovery tests now cover all partial chord prefixes and Unicode packet ordering. Clipboard clear and change waits compiled in the private station harness. Native input delivery, actual OS hotkey triggers, clipboard checks in an isolated station, and clean-host deployment remain pending.
+
+## M1-F · contextual hotkeys, opacity and clipboard transactions
+
+Added contextual hotkeys with explicit owner-thread refresh, reversible opacity for supported layered states, and sequence-guarded Unicode text snapshot, transform and restore. Context registration and controlled message dispatch passed on Windows, and the disposable window verified opacity restoration and color-key preservation. The private clipboard transaction harness compiled. Native clipboard checks, OS-triggered hotkeys, physical input delivery, hotstrings/remapping, and clean-host deployment remain open. The README now starts with the installed library workflow and preserves the legacy runner guide.

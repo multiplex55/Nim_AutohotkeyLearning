@@ -91,6 +91,44 @@ proc checkText(desktop: HDESK) =
   doAssert waitForChange(withText, noWait) == some(clipboardSequence())
   doAssert getText().isNone
 
+proc checkTransactions() =
+  let absent = snapshotText()
+  doAssert absent.text.isNone
+  var called = false
+  doAssert transformTextIfUnchanged(proc(text: string): string =
+    called = true
+    text
+  ).isNone
+  doAssert not called
+  let emptySequence = replaceTextIfUnchanged("", absent.sequence)
+  doAssert emptySequence.isSome
+  doAssert snapshotText().text == some("")
+  doAssert restoreTextIfUnchanged(absent, emptySequence.get())
+  doAssert getText().isNone
+
+  setText("original 🦊")
+  let original = snapshotText()
+  doAssert original.text == some("original 🦊")
+  let transformed = transformTextIfUnchanged(proc(text: string): string =
+    # A nested read exercises that the callback runs outside the open.
+    doAssert getText(initDuration()) == some(text)
+    text & " 漢字"
+  )
+  doAssert transformed.isSome
+  doAssert getText() == some("original 🦊 漢字")
+  doAssert restoreTextIfUnchanged(original, transformed.get())
+  doAssert getText() == original.text
+
+  let beforeConcurrent = snapshotText()
+  let conflicted = transformTextIfUnchanged(proc(text: string): string =
+    setText("new clipboard contents")
+    text & " should not replace the newer text"
+  )
+  doAssert conflicted.isNone
+  doAssert replaceTextIfUnchanged("stale", beforeConcurrent.sequence).isNone
+  doAssert not restoreTextIfUnchanged(original, beforeConcurrent.sequence)
+  doAssert getText() == some("new clipboard contents")
+
 proc runIsolated() =
   let originalStation = GetProcessWindowStation()
   let originalDesktop = GetThreadDesktop(GetCurrentThreadId())
@@ -132,10 +170,11 @@ proc runIsolated() =
   if SetThreadDesktop(desktop) == 0:
     raiseOSError(osLastError(), "SetThreadDesktop(private clipboard)")
   checkText(desktop)
+  checkTransactions()
 
 when isMainModule:
   try:
     runIsolated()
-    echo "Verified clipboard text, sequence changes, clearing, owner guards, and contention in a private window station"
+    echo "Verified clipboard text, sequence transactions, clearing, owner guards, and contention in a private window station"
   except CatchableError as error:
     quit(error.msg)

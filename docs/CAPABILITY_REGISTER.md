@@ -62,3 +62,11 @@ The legacy scheduler and logger now live in nimahk/timers and nimahk/logging wit
 | Lifecycle | `nimahk/lifecycle` provides a session-local, handle-owned single-instance reservation with explicit release. | `examples/lifecycle.nim --self-test` passed exclusion and reacquisition across the parent and disposable child. |
 | Clipboard | `nimahk/clipboard` adds clear, opaque sequence snapshots and a bounded change wait. | The example and private-station fixture compiled. Native read, write, clear and change detection remain pending because private station creation is denied on this host. |
 | Keyboard | Existing Unicode and chord API, with a compile-defined simulated sender for verification. | All eleven cases passed, including UTF-16 surrogate ordering, partial chord and text cleanup, and cleanup error reporting. Actual delivery and cleanup after a Windows short send remain pending. |
+
+## M1-F · contextual hotkeys, opacity and conditional clipboard text
+
+| Family | Public implementation | Verification |
+| --- | --- | --- |
+| Contextual hotkeys | `nimahk/hotkeys` refreshes context predicates on the owner thread and rechecks the predicate before dispatch. | The native fixture verified conditional registration, conflicts, and dispatch rechecks using queued fixture messages. OS-triggered delivery remains pending. |
+| Window opacity | `nimahk/windows` applies constant opacity and conditionally restores the preceding state with a token. | The disposable native window fixture verified unsupported-state refusal, color-key preservation, and reversible changes. |
+| Clipboard transactions | `nimahk/clipboard` snapshots optional Unicode text and supports conditional replacement, restoration and transform based on the current station's observed sequence. Replacement discards other formats. | The private-station fixture compiled with conflict, restore and transform cases. Native execution remains pending because private station creation is denied on this host. |

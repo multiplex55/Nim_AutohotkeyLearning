@@ -101,6 +101,55 @@ when defined(nimahkHotkeyTestSeam):
         break
     doAssert sawQuit, "Hotkey polling lost the owner's pending WM_QUIT"
 
+  proc checkContextualRegistration() =
+    const
+      rawModifiers = uint16(MOD_CONTROL or MOD_ALT or MOD_SHIFT)
+      rawKey = uint16(VK_F24)
+    let runtime = newHotkeyRuntime()
+    defer: runtime.close()
+    let challenger = newHotkeyRuntime()
+    defer: challenger.close()
+
+    var firstMatches, secondMatches: bool
+    var firstCalls, secondCalls: int
+    let first = runtime.registerContextHotkey(modifiers, VK_F24,
+      proc(): bool = firstMatches, proc() = inc firstCalls)
+    let second = runtime.registerContextHotkey(modifiers, VK_F24,
+      proc(): bool = secondMatches, proc() = inc secondCalls)
+
+    let external = challenger.registerHotkey(modifiers, VK_F24, noAction)
+    firstMatches = true
+    var rejected = false
+    try:
+      runtime.refreshHotkeyContexts()
+    except OSError as error:
+      if error.errorCode != int32(ERROR_HOTKEY_ALREADY_REGISTERED):
+        raise
+      rejected = true
+    doAssert rejected, "An activating context must report a native conflict"
+    doAssert challenger.unregisterHotkey(external)
+    runtime.refreshHotkeyContexts()
+
+    runtime.postHotkeyTestMessage(first, rawModifiers, rawKey)
+    doAssert runtime.pollHotkeys() == 1 and firstCalls == 1
+    runtime.postHotkeyTestMessage(first, rawModifiers, rawKey)
+    firstMatches = false
+    doAssert runtime.pollHotkeys() == 0 and firstCalls == 1,
+      "Dispatch should recheck a context before the next refresh"
+
+    runtime.postHotkeyTestMessage(first, rawModifiers, rawKey)
+    secondMatches = true
+    runtime.refreshHotkeyContexts()
+    runtime.postHotkeyTestMessage(second, rawModifiers, rawKey)
+    doAssert runtime.pollHotkeys() == 1 and firstCalls == 1 and secondCalls == 1,
+      "Switching contexts must release the chord and ignore the stale message"
+
+    doAssert runtime.unregisterContextHotkey(second)
+    doAssert not runtime.unregisterContextHotkey(second)
+    let afterRemoval = challenger.registerHotkey(modifiers, VK_F24, noAction)
+    doAssert challenger.unregisterHotkey(afterRemoval)
+    doAssert runtime.unregisterContextHotkey(first)
+
 when isMainModule:
   if paramCount() != 1 or paramStr(1) != "--verify-registration":
     quit("Usage: check_hotkeys --verify-registration (reserves Ctrl+Alt+Shift+F24 briefly)")
@@ -110,5 +159,7 @@ when isMainModule:
     when defined(nimahkHotkeyTestSeam):
       checkDispatch()
       echo "Verified bounded hotkey dispatch, replacement, and queue isolation"
+      checkContextualRegistration()
+      echo "Verified contextual registration, conflicts, and dispatch rechecks"
   except CatchableError as error:
     quit(error.msg)

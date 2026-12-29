@@ -1,7 +1,7 @@
 ## Top-level window discovery and state changes.
 
 
-import std/[options, times]
+import std/[options, os, times]
 import ./waits
 export options
 
@@ -20,6 +20,16 @@ type
     handle*: WindowHandle
     title*: string
     rect*: WindowRect
+
+  LayeredAttributes = object
+    color: COLORREF
+    alpha: BYTE
+    flags: DWORD
+  WindowOpacityChange* = ref object
+    window: WindowHandle
+    processId, threadId: DWORD
+    wasLayered, restored: bool
+    original, applied: LayeredAttributes
 
   WindowPollingOptions* = object
     ##
@@ -158,6 +168,95 @@ proc setWindowTopmost*(hwnd: WindowHandle; topmost: bool): bool =
   let order = if topmost: HWND_TOPMOST else: HWND_NOTOPMOST
   SetWindowPos(hwnd, order, 0, 0, 0, 0,
     UINT(SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE or SWP_NOOWNERZORDER)) != 0
+
+proc extendedStyle(hwnd: WindowHandle): LONG_PTR =
+  SetLastError(0)
+  result = GetWindowLongPtrW(hwnd, GWL_EXSTYLE)
+  if result == 0 and GetLastError() != 0:
+    raiseOSError(osLastError(), "GetWindowLongPtrW(GWL_EXSTYLE)")
+
+proc setExtendedStyle(hwnd: WindowHandle; style: LONG_PTR) =
+  SetLastError(0)
+  if SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style) == 0 and GetLastError() != 0:
+    raiseOSError(osLastError(), "SetWindowLongPtrW(GWL_EXSTYLE)")
+
+proc layeredAttributes(hwnd: WindowHandle): LayeredAttributes =
+  SetLastError(0)
+  if GetLayeredWindowAttributes(hwnd, addr result.color, addr result.alpha,
+                                addr result.flags) == 0:
+    raiseOSError(osLastError(), "GetLayeredWindowAttributes (unsupported or inaccessible layered state)")
+
+proc setLayeredAttributes(hwnd: WindowHandle; attributes: LayeredAttributes) =
+  if SetLayeredWindowAttributes(hwnd, attributes.color, attributes.alpha,
+                                attributes.flags) == 0:
+    raiseOSError(osLastError(), "SetLayeredWindowAttributes")
+
+proc sameWindow(change: WindowOpacityChange): bool =
+  var pid: DWORD
+  let thread = GetWindowThreadProcessId(change.window, addr pid)
+  thread == change.threadId and pid == change.processId
+
+proc setWindowOpacity*(hwnd: WindowHandle; alpha: uint8): WindowOpacityChange =
+  ## Set constant opacity (0 transparent, 255 opaque) on a borrowed HWND.
+  ## Keep the returned change to explicitly restore the preceding state.
+  ## Existing constant attributes and color keys are preserved for restoration.
+  ## Per-pixel or uninitialized layered windows raise OSError before mutation.
+  ## Invalid handles raise ValueError. Windows failures raise OSError.
+  ## Callers must coordinate changes and keep the original window alive.
+  var pid: DWORD
+  let thread = GetWindowThreadProcessId(hwnd, addr pid)
+  if thread == 0:
+    raise newException(ValueError, "Expected a valid window handle")
+  let style = extendedStyle(hwnd)
+  let wasLayered = (style and WS_EX_LAYERED) != 0
+  result = WindowOpacityChange(window: hwnd, processId: pid, threadId: thread,
+                               wasLayered: wasLayered)
+  if wasLayered:
+    result.original = layeredAttributes(hwnd)
+    if result.original.flags == 0 or
+        (result.original.flags and not DWORD(LWA_ALPHA or LWA_COLORKEY)) != 0:
+      raise newException(OSError, "Unsupported layered-window attributes")
+  result.applied = result.original
+  result.applied.flags = result.applied.flags or LWA_ALPHA
+  result.applied.alpha = alpha
+
+  if not result.sameWindow():
+    raise newException(ValueError, "Window identity changed before setting opacity")
+  if not wasLayered:
+    setExtendedStyle(hwnd, style or WS_EX_LAYERED)
+  try:
+    setLayeredAttributes(hwnd, result.applied)
+  except OSError as error:
+    if not wasLayered and result.sameWindow():
+      try:
+        setExtendedStyle(hwnd, extendedStyle(hwnd) and not LONG_PTR(WS_EX_LAYERED))
+      except OSError as rollback:
+        error.msg.add(" (could not roll back the layered style: " & rollback.msg & ")")
+    raise error
+
+proc restoreWindowOpacity*(change: WindowOpacityChange): bool =
+  ## Restore a change once, preserving unrelated extended style bits.
+  ## Return false if the change is nil, already restored, or no longer matches
+  ## the original window and the applied opacity attributes. Windows failures
+  ## raise OSError. Identity and attributes are checked, not locked. Use changes
+  ## in reverse order on the same window and coordinate access with its owner.
+  if change == nil or change.restored or not change.sameWindow():
+    return false
+  let style = extendedStyle(change.window)
+  if (style and WS_EX_LAYERED) == 0:
+    return false
+  let current = layeredAttributes(change.window)
+  if current.flags != change.applied.flags or current.alpha != change.applied.alpha or
+      ((current.flags and LWA_COLORKEY) != 0 and current.color != change.applied.color) or
+      not change.sameWindow():
+    return false
+  if change.wasLayered:
+    setLayeredAttributes(change.window, change.original)
+  else:
+    setExtendedStyle(change.window, style and not LONG_PTR(WS_EX_LAYERED))
+    discard RedrawWindow(change.window, nil, 0, RDW_INVALIDATE or RDW_FRAME or RDW_ALLCHILDREN)
+  change.restored = true
+  true
 
 proc moveResizeWindow*(
   hwnd: WindowHandle,

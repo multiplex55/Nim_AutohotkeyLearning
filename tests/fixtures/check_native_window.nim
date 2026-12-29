@@ -82,6 +82,64 @@ proc checkWindowControls(window: HWND; pid: int) =
   doAssert setWindowTopmost(window, false), "Could not clear the fixture topmost state"
   doAssert (GetWindowLongW(window, GWL_EXSTYLE) and WS_EX_TOPMOST) == 0
 
+proc checkWindowOpacity(window: HWND) =
+  var rejected = false
+  try:
+    discard setWindowOpacity(0, 100)
+  except ValueError:
+    rejected = true
+  doAssert rejected, "Opacity must reject an invalid window handle"
+  doAssert not restoreWindowOpacity(nil)
+
+  let originalStyle = GetWindowLongPtrW(window, GWL_EXSTYLE)
+  doAssert (originalStyle and WS_EX_LAYERED) == 0
+  discard SetWindowLongPtrW(window, GWL_EXSTYLE, originalStyle or WS_EX_LAYERED)
+  doAssert (GetWindowLongPtrW(window, GWL_EXSTYLE) and WS_EX_LAYERED) != 0
+  var before, after: tuple[key: COLORREF, alpha: BYTE, flags: DWORD]
+  let readableBefore = GetLayeredWindowAttributes(window, addr before.key,
+                                                   addr before.alpha, addr before.flags) != 0
+  doAssert not readableBefore or before.flags == 0 or
+    (before.flags and not DWORD(LWA_ALPHA or LWA_COLORKEY)) != 0
+  rejected = false
+  try:
+    discard setWindowOpacity(window, 100)
+  except OSError:
+    rejected = true
+  doAssert rejected, "Uninitialized layered state must be rejected"
+  doAssert GetWindowLongPtrW(window, GWL_EXSTYLE) == (originalStyle or WS_EX_LAYERED)
+  let readableAfter = GetLayeredWindowAttributes(window, addr after.key,
+                                                  addr after.alpha, addr after.flags) != 0
+  doAssert readableAfter == readableBefore
+  if readableBefore:
+    doAssert after.flags == before.flags
+    if (before.flags and LWA_COLORKEY) != 0:
+      doAssert after.key == before.key
+    if (before.flags and LWA_ALPHA) != 0:
+      doAssert after.alpha == before.alpha
+  discard SetWindowLongPtrW(window, GWL_EXSTYLE, originalStyle)
+  doAssert GetWindowLongPtrW(window, GWL_EXSTYLE) == originalStyle
+
+  let base = setWindowOpacity(window, 180)
+  var key: COLORREF
+  var alpha: BYTE
+  var flags: DWORD
+  doAssert GetLayeredWindowAttributes(window, addr key, addr alpha, addr flags) != 0
+  doAssert alpha == 180 and flags == LWA_ALPHA
+
+  const colorKey = COLORREF(0x00010203)
+  doAssert SetLayeredWindowAttributes(window, colorKey, 180, LWA_COLORKEY or LWA_ALPHA) != 0
+  doAssert not restoreWindowOpacity(base), "Restoration must reject changed attributes"
+  let change = setWindowOpacity(window, 96)
+  doAssert GetLayeredWindowAttributes(window, addr key, addr alpha, addr flags) != 0
+  doAssert key == colorKey and alpha == 96 and flags == (LWA_COLORKEY or LWA_ALPHA)
+  doAssert restoreWindowOpacity(change)
+  doAssert not restoreWindowOpacity(change)
+  doAssert GetLayeredWindowAttributes(window, addr key, addr alpha, addr flags) != 0
+  doAssert key == colorKey and alpha == 180 and flags == (LWA_COLORKEY or LWA_ALPHA)
+  doAssert SetLayeredWindowAttributes(window, 0, 180, LWA_ALPHA) != 0
+  doAssert restoreWindowOpacity(base)
+  doAssert GetWindowLongPtrW(window, GWL_EXSTYLE) == originalStyle
+
 proc checkFixture(executable: string) =
   let child = startProcess(absolutePath(executable), options = {poParentStreams})
   defer:
@@ -121,6 +179,7 @@ proc checkFixture(executable: string) =
     raise newException(IOError, "Fixture window disappeared before window control checks")
   checkMouseCoordinates(window, edit)
   checkWindowControls(window, pid)
+  checkWindowOpacity(window)
 
   if not child.running or windowProcess(window) != DWORD(pid):
     raise newException(IOError, "Fixture window disappeared before shutdown")
@@ -136,7 +195,7 @@ proc checkFixture(executable: string) =
     raise newException(IOError, "Fixture did not exit after WM_CLOSE")
   if status != 0:
     raise newException(IOError, "Fixture exited with status " & $status)
-  echo "Verified fixture readiness, Unicode edit control, coordinates, window controls, and WM_CLOSE shutdown"
+  echo "Verified fixture readiness, Unicode edit control, coordinates, window controls, opacity, and WM_CLOSE shutdown"
 
 when isMainModule:
   if paramCount() != 1:

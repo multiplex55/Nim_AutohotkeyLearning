@@ -85,3 +85,13 @@ The clipboard example compiled and printed usage with no arguments (exit 0, 3295
 The keyboard suite was compiled with -d:nimahkKeyboardTestSeam, which replaces the native send and key-state calls. After correcting reply sequence type inference, the build and all eleven tests passed (exit 0, 5991 ms). Evidence includes surrogate packet ordering, partial chord release order, failed cleanup reporting and odd Unicode sends. No real input was sent.
 
 The first mouse example build succeeded but its default cursor read failed in the sandbox with GetCursorPos access denied. The revised example prints usage by default (nim c -r, exit 0, 4134 ms) and supports an explicit --position read. The read passed under the desktop account with coordinates suppressed (exit 0, 15 ms). The extended native window harness compiled (exit 0, 4159 ms) and verified screen, window and client mapping, signed offsets, round trips and checked overflow on its owned window/control (exit 0, 179 ms). It did not move the mouse or inject input.
+
+## M1-F · contextual hotkeys, opacity and clipboard transactions
+
+The contextual hotkey example compiled and ran its usage path (exit 0, 4600 ms). The -d:nimahkHotkeyTestSeam fixture built in 4751 ms and passed in 131 ms. It verified inactive chord availability, activation conflict and retry, predicate rechecks at controlled dispatch, same-chord handover, stale-message rejection and cleanup. The fixture did not inject input.
+
+The opacity fixture initially compiled and failed on its assumption that a query with all optional output pointers nil must fail. The revised check compares actual extended style and meaningful attribute outputs before and after the rejected operation. It built in 4249 ms and passed in 171 ms, verifying opacity restoration and color-key preservation on its own window.
+
+The extended clipboard transaction harness compiled in 4307 ms with exit 0. Its native checks remain pending under the same private station permission failure recorded for M1-C.
+
+The transaction example compiled and printed usage without touching the clipboard (exit 0, 4320 ms). M1-F nimble install --offline -y passed (exit 0, 1735 ms). A release consumer outside the checkout used explicit installed NimAHK and WinIM paths and verified all seven selective imports (exit 0, 5659 ms). Its first compile used object-constructor syntax for the MousePoint tuple and was corrected in the consumer. The executable was 279299 bytes with KERNEL32.dll and msvcrt.dll in its static import table. A clean-host run remains pending.

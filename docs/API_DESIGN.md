@@ -75,3 +75,23 @@ Import `nimahk/mouse`. `mapMousePoint(point, source, destination, sourceWindow, 
 Import `nimahk/lifecycle`. `tryAcquireSingleInstance(name)` reserves a case-sensitive UTF-8 name in the current Windows session and returns `Option[SingleInstanceGuard]`. Keep the guard alive while your application owns the reservation. An existing mutex returns `none`. Windows failures, including permission failures and collisions with other object types, raise `OSError`.
 
 `close(guard)` releases the shared reservation handle. Nil and repeated calls have no effect. Synchronize access externally when sharing the guard across threads. The guard uses the lifetime of a named object for the reservation. It does not acquire a thread-owned mutex lock. [Lifecycle example](../examples/lifecycle.nim)
+
+## Context-sensitive hotkeys
+
+`registerContextHotkey(modifiers, key, context, callback, noRepeat = true)` on a `HotkeyRuntime` evaluates the predicate immediately and returns a `ContextHotkeyRegistration`. `unregisterContextHotkey(binding)` removes the binding and releases its chord if active. Call `refreshHotkeyContexts()` periodically on the owner thread. Each refresh evaluates the predicates, releases inactive chords, then registers newly active chords in insertion order. Native conflicts raise `OSError` and earlier successful changes remain applied. Keep predicates short and avoid calls into the same runtime from a predicate.
+
+A chord can remain reserved or unavailable until the next refresh after a context change. Dispatch rechecks the predicate before calling the action. Each activation uses a fresh native ID, so close and recreate the runtime if IDs are exhausted. [Foreground-title hotkey example](../examples/hotkeys.nim)
+
+## Reversible window opacity
+
+`setWindowOpacity(hwnd, alpha)` applies constant opacity from 0 (transparent) to 255 (opaque) and returns a `WindowOpacityChange`. It retains existing constant alpha and color-key information for restoration. Unsupported layered states, including per-pixel and uninitialized states, raise `OSError` before modification. Invalid handles raise `ValueError`.
+
+`restoreWindowOpacity(change)` restores the preceding attributes or removes the layered style introduced by the change. It returns false for a nil or used token, a stale target, or current attributes that no longer match the applied change. Windows operation failures raise `OSError`. Keep the original window alive, coordinate changes with its owner and restore successive changes in reverse order. The window and attribute checks do not lock out interleaving updates.
+
+## Conditional clipboard text changes
+
+`snapshotText()` captures optional Unicode text and its `ClipboardSequence` under one clipboard open. An absent text format remains distinct from an empty string. `replaceTextIfUnchanged(text, expected)` compares the expected sequence under the clipboard lock and returns the sequence captured after a successful write, or `none` on conflict. `restoreTextIfUnchanged(snapshot, expected)` uses the expected sequence from your own write. It returns false on conflict and clears all formats when the snapshot had no Unicode text.
+
+`transformTextIfUnchanged(transform)` passes present text to the transform at most once, outside the open clipboard. The write goes ahead only if the snapshot sequence still matches. The result is `none` on absent text or conflict. Conditional operations accept an optional explicit clipboard owner and the existing contention timeout. A transform applies that timeout separately to each open.
+
+Every successful conditional write or restore replaces all clipboard formats with Unicode text or clears them. The snapshot carries text only. Use sequences from the current window station and treat them as evidence of observable changes. Windows delayed rendering can postpone sequence advancement. A failure after emptying can leave the clipboard empty.
