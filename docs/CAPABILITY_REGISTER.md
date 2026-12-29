@@ -39,3 +39,8 @@ Nimble now includes all seven test modules. Legacy input tests and the mouse ben
 ## M1-B
 
 The legacy scheduler and logger now live in nimahk/timers and nimahk/logging with compatibility imports. examples/timers.nim ran to completion. Five timer tests cover callback scheduling, cancellation, exceptions and sequences. Logging remains legacy behavior with no new standalone coverage. Message-loop timing and idle CPU remain open.
+
+## M1-C · selective clipboard and native fixture
+
+- `nimahk/clipboard` implements Unicode text read/write, bounded contention, and explicit write ownership. The example supports availability checks and explicit replacement. Static and no-argument example checks passed. Native clipboard acceptance depends on a disposable clipboard environment.
+- `tests/fixtures/native_window.nim` provides a disposable Unicode top-level window and edit control. `check_native_window.nim` verified ownership, visibility, the control, and normal shutdown on Windows. Keyboard delivery, hotkey dispatch, and clipboard behavior are separate gates.

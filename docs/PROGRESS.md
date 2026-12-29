@@ -31,3 +31,7 @@ All three read-only smoke assignments completed. Effective live project settings
 ## M1-B · startup gate cleared
 
 The trusted desktop CLI loaded the expected Economy Mode configuration. The user accepted the smoke test and authorized a coordinator-enforced ceiling of eight subagents. Reuse the smoke findings linked above. Repeat startup validation only after configuration changes or an actual spawn failure.
+
+## M1-C · selective clipboard and native lifecycle fixture
+
+The clipboard API and example passed source compilation and external installed-package verification. The disposable Windows fixture passed PID-owned window and Unicode edit control checks and normal shutdown. The separate clipboard harness compiled, then failed closed creating its private window station. Clipboard native acceptance remains open. The optional wNim failure reproduces without NimAHK, and the typed-initialization adjustment in an isolated copy passed static checks. Continue independent Phase C input, hotkey, window, and process work.

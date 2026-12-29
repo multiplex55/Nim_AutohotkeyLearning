@@ -1,0 +1,123 @@
+## Synchronous Windows clipboard access for Unicode text.
+
+import std/[options, os]
+import winim/lean
+import ./waits
+
+export options, waits.Duration, waits.initDuration
+
+type
+  ClipboardOwner* = HWND
+  ClipboardTimeoutError* = object of OSError
+
+const defaultClipboardTimeout* = initDuration(milliseconds = 250)
+
+proc openClipboardWithTimeout(owner: HWND; timeout: Duration) =
+  var lastError: OSErrorCode
+  let opened = waitUntil(proc(): bool =
+    if OpenClipboard(owner) != 0:
+      return true
+    lastError = osLastError()
+    false
+  , timeout)
+  if not opened:
+    var error = newException(ClipboardTimeoutError, "OpenClipboard timed out")
+    error.errorCode = int32(lastError)
+    raise error
+
+proc getText*(timeout = defaultClipboardTimeout): Option[string] =
+  ## Read UTF-8 text. None means no Unicode text format is available.
+  ## Invalid clipboard data and Win32 failures raise OSError.
+  openClipboardWithTimeout(0, timeout)
+  defer: discard CloseClipboard()
+  if IsClipboardFormatAvailable(CF_UNICODETEXT) == 0:
+    return none(string)
+
+  let memory = GetClipboardData(CF_UNICODETEXT)
+  if memory == 0:
+    raiseOSError(osLastError(), "GetClipboardData")
+  let bytes = GlobalSize(memory)
+  if bytes == 0:
+    raiseOSError(osLastError(), "GlobalSize")
+
+  let locked = GlobalLock(memory)
+  if locked == nil:
+    raiseOSError(osLastError(), "GlobalLock")
+  defer: discard GlobalUnlock(memory)
+
+  # GlobalSize bounds the pointer reads, including for malformed clipboard data.
+  let units = cast[ptr UncheckedArray[WCHAR]](locked)
+  let limit = int(min(bytes div SIZE_T(sizeof(WCHAR)), SIZE_T(high(int32))))
+  var length = 0
+  while length < limit and units[length] != 0:
+    inc length
+  if length == limit:
+    raise newException(OSError, "Clipboard Unicode text has no supported terminator")
+  if length == 0:
+    return some("")
+
+  let wide = cast[LPCWCH](locked)
+  let size = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wide,
+                                 int32(length), nil, 0, nil, nil)
+  if size == 0:
+    raiseOSError(osLastError(), "WideCharToMultiByte")
+  var value = newString(size)
+  if WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wide, int32(length),
+                         cast[LPSTR](addr value[0]), size, nil, nil) == 0:
+    raiseOSError(osLastError(), "WideCharToMultiByte")
+  some(value)
+
+proc setText*(text: string; owner: ClipboardOwner;
+              timeout = defaultClipboardTimeout) =
+  ## Replace clipboard contents with UTF-8 text. The owner must be a live
+  ## window on the calling thread. A failure after EmptyClipboard can leave
+  ## the clipboard empty.
+  if owner == 0 or GetWindowThreadProcessId(owner, nil) != GetCurrentThreadId():
+    raise newException(ValueError, "Expected a clipboard owner on the calling thread")
+  if '\0' in text or text.len > int(high(int32)):
+    raise newException(ValueError, "Expected clipboard text without NUL within the Win32 length limit")
+
+  var length: int32
+  if text.len != 0:
+    length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+                                 cast[LPCCH](text.cstring),
+                                 int32(text.len), nil, 0)
+    if length == 0:
+      raiseOSError(osLastError(), "MultiByteToWideChar")
+
+  let bytes = (SIZE_T(length) + 1) * SIZE_T(sizeof(WCHAR))
+  var memory = GlobalAlloc(GMEM_MOVEABLE or GMEM_ZEROINIT, bytes)
+  if memory == 0:
+    raiseOSError(osLastError(), "GlobalAlloc")
+  defer:
+    if memory != 0:
+      discard GlobalFree(memory)
+
+  if length != 0:
+    let locked = GlobalLock(memory)
+    if locked == nil:
+      raiseOSError(osLastError(), "GlobalLock")
+    defer: discard GlobalUnlock(memory)
+    if MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+                           cast[LPCCH](text.cstring),
+                           int32(text.len), cast[LPWSTR](locked), length) == 0:
+      raiseOSError(osLastError(), "MultiByteToWideChar")
+
+  openClipboardWithTimeout(owner, timeout)
+  defer: discard CloseClipboard()
+  if EmptyClipboard() == 0:
+    raiseOSError(osLastError(), "EmptyClipboard")
+  if SetClipboardData(CF_UNICODETEXT, memory) == 0:
+    raiseOSError(osLastError(), "SetClipboardData")
+  memory = 0  # Windows owns the allocation after SetClipboardData succeeds.
+
+proc setText*(text: string; timeout = defaultClipboardTimeout) =
+  ## Use a temporary message-only owner for callers without a window.
+  var windowClass = [WCHAR('S'), WCHAR('T'), WCHAR('A'), WCHAR('T'),
+                     WCHAR('I'), WCHAR('C'), WCHAR(0)]
+  let owner = CreateWindowExW(0, addr windowClass[0], nil, 0, 0, 0, 0, 0,
+                              HWND_MESSAGE, 0, GetModuleHandleW(nil), nil)
+  if owner == 0:
+    raiseOSError(osLastError(), "CreateWindowExW")
+  defer: discard DestroyWindow(owner)
+  setText(text, owner, timeout)

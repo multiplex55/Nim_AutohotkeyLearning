@@ -21,3 +21,11 @@ Import `nimahk/timers` and create a scheduler with `newScheduler()`. Call `tick(
 - `scheduleSequence(steps)` takes ScheduledStep values with delay and action. An empty sequence returns nil. One step at most runs per tick. Nonpositive delays are due on the next tick.
 - `cancel(handle)` affects only that scheduler's matching handle. The cancelled flag records explicit cancellation. Keep callbacks short. A nested tick is ignored and additions run on a later tick. A CatchableError retires the failing task and propagates. Other tasks remain scheduled.
 - `nimahk/logging` exposes newLogger, setLogLevel and trace/debug/info/warn/error with optional string pairs. Set structured to true for JSON lines. The logger writes supplied fields verbatim, so omit secrets and clipboard contents.
+
+## Clipboard text
+
+Import `nimahk/clipboard` on Windows for synchronous UTF-8 text access. `getText()` returns `Option[string]`. An unavailable Unicode text format produces `none`, while empty text produces `some("")`. Malformed data and Windows operation failures raise `OSError`.
+
+`setText(text)` replaces the clipboard with validated Unicode text using a temporary message-only window. `setText(text, owner)` uses a live HWND on the calling thread. Embedded NUL and invalid owners raise `ValueError`. The write prepares memory before emptying the clipboard. A failure after emptying can leave it empty.
+
+Both operations accept a `Duration` timeout for opening a contended clipboard. The default is 250 ms and expiry raises `ClipboardTimeoutError`, an `OSError` subtype. A zero timeout tries once. See [clipboard example](../examples/clipboard.nim).

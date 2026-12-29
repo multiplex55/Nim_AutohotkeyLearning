@@ -1,0 +1,96 @@
+## Start on an isolated interactive desktop and wait for READY on stdout.
+## The title is "NimAHK native fixture <pid>" and the edit control ID is 101.
+## Post WM_CLOSE to the verified window for a normal exit. The fixture
+## otherwise exits with status 2 after its 60-second lifetime.
+
+import std/os
+import winim/lean
+
+const
+  editId = 101'i32
+  lifetimeTimer = UINT_PTR(1)
+  lifetimeMs = 60_000'i32
+  timeoutExit = 2
+
+proc fixtureProc(hwnd: HWND; message: UINT; wParam: WPARAM;
+                 lParam: LPARAM): LRESULT {.stdcall.} =
+  case message
+  of WM_SETFOCUS:
+    let edit = GetDlgItem(hwnd, editId)
+    if edit != 0:
+      discard SetFocus(edit)
+  of WM_DESTROY:
+    PostQuitMessage(0)
+    return 0
+  else:
+    discard
+  DefWindowProcW(hwnd, message, wParam, lParam)
+
+proc runFixture(): int =
+  let instance = GetModuleHandleW(nil)
+  if instance == 0:
+    raiseOSError(osLastError(), "GetModuleHandleW")
+
+  let className = newWideCString("NimAHK.NativeFixture")
+  var windowClass = WNDCLASSEXW(
+    cbSize: UINT(sizeof(WNDCLASSEXW)),
+    lpfnWndProc: fixtureProc,
+    hInstance: instance,
+    hCursor: LoadCursorW(0, MAKEINTRESOURCEW(32512)),
+    hbrBackground: HBRUSH(COLOR_WINDOW + 1),
+    lpszClassName: className
+  )
+  if RegisterClassExW(addr windowClass) == 0:
+    raiseOSError(osLastError(), "RegisterClassExW")
+  defer: discard UnregisterClassW(className, instance)
+
+  let pid = GetCurrentProcessId()
+  let title = "NimAHK native fixture " & $pid
+  let window = CreateWindowExW(0, className, newWideCString(title),
+    WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 480, 160, 0, 0,
+    instance, nil)
+  if window == 0:
+    raiseOSError(osLastError(), "CreateWindowExW (fixture)")
+  defer:
+    if IsWindow(window) != 0:
+      discard DestroyWindow(window)
+
+  let edit = CreateWindowExW(WS_EX_CLIENTEDGE, newWideCString("EDIT"), nil,
+    WS_CHILD or WS_VISIBLE or WS_TABSTOP or ES_AUTOHSCROLL, 16, 16, 420, 28,
+    window, HMENU(editId), instance, nil)
+  if edit == 0:
+    raiseOSError(osLastError(), "CreateWindowExW (edit)")
+
+  let started = GetTickCount64()
+  if SetTimer(window, lifetimeTimer, lifetimeMs, nil) == 0:
+    raiseOSError(osLastError(), "SetTimer")
+  defer:
+    if IsWindow(window) != 0:
+      discard KillTimer(window, lifetimeTimer)
+
+  discard ShowWindow(window, SW_SHOWNOACTIVATE)
+  if IsWindowVisible(window) == 0:
+    raise newException(IOError, "Fixture window did not become visible")
+  echo "READY ", pid, " ", window, " ", edit
+  flushFile(stdout)
+
+  var message: MSG
+  while GetTickCount64() - started < lifetimeMs.int64:
+    let received = GetMessageW(addr message, 0, 0, 0)
+    if received == -1:
+      raiseOSError(osLastError(), "GetMessageW")
+    if received == 0:
+      return int(message.wParam)
+    if message.hwnd == window and message.message == WM_TIMER and
+        message.wParam == WPARAM(lifetimeTimer):
+      break
+    discard TranslateMessage(addr message)
+    discard DispatchMessageW(addr message)
+  timeoutExit
+
+when isMainModule:
+  try:
+    quit(runFixture())
+  except CatchableError as error:
+    stderr.writeLine(error.msg)
+    quit(1)
