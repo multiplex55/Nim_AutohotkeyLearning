@@ -1,6 +1,7 @@
 ## Start on an isolated interactive desktop and wait for READY on stdout.
 ## The title is "NimAHK native fixture <pid>" and the edit control ID is 101.
 ## Clicking the button (ID 201) writes "fixture button invoked" to that edit.
+## The client image has a four-color marker at (224, 52), sized 16 by 8.
 ## Post WM_CLOSE to the verified window for a normal exit. The fixture
 ## otherwise exits with status 2 after its 60-second lifetime.
 
@@ -15,6 +16,21 @@ const
   timeoutExit = 2
 
 let invokedText = newWideCString("fixture button invoked")
+
+proc paintMarkerTile(dc: HDC; x, y: int32; color: COLORREF) =
+  let brush = CreateSolidBrush(color)
+  if brush == 0:
+    return
+  defer: discard DeleteObject(brush)
+  var rect = RECT(left: x, top: y, right: x + 8, bottom: y + 4)
+  discard FillRect(dc, addr rect, brush)
+
+proc paintMarker(dc: HDC) =
+  if dc != 0:
+    paintMarkerTile(dc, 224, 52, COLORREF(0x0000ff)) # Red.
+    paintMarkerTile(dc, 232, 52, COLORREF(0xff0000)) # Blue.
+    paintMarkerTile(dc, 224, 56, COLORREF(0x00ff00)) # Green.
+    paintMarkerTile(dc, 232, 56, COLORREF(0x00ffff)) # Yellow.
 
 proc fixtureProc(hwnd: HWND; message: UINT; wParam: WPARAM;
                  lParam: LPARAM): LRESULT {.stdcall.} =
@@ -32,6 +48,23 @@ proc fixtureProc(hwnd: HWND; message: UINT; wParam: WPARAM;
       if edit != 0:
         discard SetWindowTextW(edit, invokedText)
       return 0
+  of WM_PAINT:
+    var paint: PAINTSTRUCT
+    let dc = BeginPaint(hwnd, addr paint)
+    paintMarker(dc)
+    discard EndPaint(hwnd, addr paint)
+    return 0
+  of WM_PRINTCLIENT:
+    paintMarker(HDC(wParam))
+    discard GdiFlush()
+    return 0
+  of WM_PRINT:
+    let status = DefWindowProcW(hwnd, message, wParam, lParam)
+    if (lParam and LPARAM(PRF_CLIENT)) != 0 and
+        (lParam and LPARAM(PRF_NONCLIENT)) == 0:
+      paintMarker(HDC(wParam))
+      discard GdiFlush()
+    return status
   of WM_DESTROY:
     PostQuitMessage(0)
     return 0

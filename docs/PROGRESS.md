@@ -55,3 +55,7 @@ Added bounded keyboard hold/repeat, an application-fed hotstring matcher, opt-in
 ## M2-A · controls, UI Automation and runtime acceptance
 
 Added selective classic Unicode Edit operations, scoped UIA selection and Invoke, monitor and bounded pixel APIs, and typed Windows dialogs. Extended the disposable window with Button 201 and verified discovery, Unicode Edit round-trip, and actual Invoke side effect through public APIs. The release UIA consumer repeated the same native check against installed imports outside the checkout. The six-level runtime policy and per-capability evidence matrix now distinguish compilation, tests, example execution, native owned fixtures, interactive tests and deployment. Modal dialogs, real desktop input, clipboard in a private station, pixel samples and clean-host deployment remain pending.
+
+## M2-B · native GUI, images, tray, dialogs and COM
+
+Added selective native GUI controls and events, bounded RGB image matching and owned-window capture, notification-area APIs and scoped STA COM Automation. The owned GUI and image harnesses passed, and the independent private desktop verified MessageBox Yes and Cancel. Dictionary and XML Automation passed in both source and installed release consumers. File dialog interaction, Explorer/tray presentation, actual Office Automation, global input delivery, isolated clipboard and clean-host deployment remain pending. VirtualBox inventory found no accessible disposable guest.

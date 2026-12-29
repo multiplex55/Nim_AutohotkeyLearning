@@ -134,3 +134,23 @@ Import `nimahk/pixels`. `pixelColor(point)` returns an optional RGB tuple for a 
 Import `nimahk/dialogs`. `messageBox(owner, text, title, buttons, icon)` displays a modal message box and returns a typed `MessageChoice`. Supply a live owner HWND on the calling thread or `noDialogOwner` for an unowned dialog. A cancelable box can return `messageCancel`.
 
 `openFileDialog(owner, title, filters)` and `saveFileDialog(owner, title, suggestedName, filters)` return an optional UTF-8 filesystem path. Cancellation returns `none`, and Windows and COM failures raise `OSError` or its `DialogError` subtype. The file dialogs balance single-threaded COM initialization on the calling thread, preserve the working directory and suppress recent-file entries. The save dialog prompts on existing files and returns a path for the caller to write. [Dialog example](../examples/dialogs.nim)
+
+## Lightweight Windows GUI
+
+Import `nimahk/gui`. `newGuiWindow(title, width, height)` creates a hidden window. Add a button, edit field, checkbox, or list with `addButton`, `addEdit`, `addCheckbox`, or `addList`, then call `show(window)` to display it. Control operations include `setText` and `text`, `setChecked` and `checked`, and `addItem`, `selectIndex` and `selectedIndex` for lists.
+
+Attach typed callbacks with `onEvent` and dispatch them with bounded calls to `pollGui(window, maxMessages = 32)`. Callbacks run on the owning thread outside the window procedure. Create, operate and close the window on that thread. `close(window)` destroys the window and its child controls. [GUI example](../examples/gui.nim)
+
+## Window images and template matching
+
+Import `nimahk/images`. `newRgbImage(bounds, colors)` copies row-major RGB data, `imageBounds` reports its coordinate space, and `pixelAt` reads one point. `findImage(image, templateImage, region, tolerance = 0)` returns the first row-major match within an explicit region. Omit the region to search the entire image. Tolerance applies per channel. Images are limited to `maxImagePixels`, and a search beyond `maxImageSearchComparisons` raises `ImageSearchLimitError`.
+
+`captureWindowClient(hwnd)` requests client pixels from the explicitly supplied window using `PrintWindow`. Verify the identity of the borrowed HWND before calling. Capture is synchronous and can block without a caller-supplied timeout. A target may fail to render or return incomplete pixels, including when minimized, resizing, or hardware-rendered. The image origin is the client origin. [Image search example](../examples/images.nim)
+
+## Notification area
+
+Import `nimahk/tray`. `openTrayIcon(tooltip, onEvent, image)` creates a Unicode notification-area icon. `pollTrayEvents(icon, maxMessages = 32)` dispatches a bounded number of posted tray events on the owner thread. Windows can also dispatch synchronous sent messages for windows on that thread. `showTrayMenu(icon, event, items)` opens a native popup during a context-menu callback and then calls the selected action. `notify(icon, title, text)` requests a transient notification whose visibility is subject to Windows settings and Shell behavior. Call `close(icon)` on the owner thread to remove the icon. [Tray example](../examples/tray.nim)
+
+## Scoped COM Automation
+
+Import `nimahk/com`. `openComSession()` initializes a single-threaded apartment on the calling thread. `createAutomation(session, progId)` activates a registered local Automation server. `call`, `getProperty`, and `setProperty` operate on primitive `ComValue` values. `callObject` and `getObject` return tracked Automation object handles. Perform calls and cleanup on the owner thread. Close individual objects when finished and close the session to release any remaining objects and balance COM initialization. Server calls are synchronous and can block. Reentrant operations on the same session raise `ValueError`, and HRESULT failures raise `ComError`. [Office Automation example](../examples/com_office.nim)

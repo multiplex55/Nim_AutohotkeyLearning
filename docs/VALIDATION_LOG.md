@@ -115,3 +115,15 @@ The owned Win32 fixture harness built in 5595 ms and ran in 230 ms with exit 0. 
 The revised native fixture added Button 201 and rebuilt at the stable path (exit 0, 4107 ms). The existing window and Edit lifecycle harness passed against it (exit 0, 360 ms). The extended UIA harness built in 6512 ms and passed in 2388 ms, including unsupported and missing matches, an accepted Invoke request, and an exact change to the owned Edit via Button 201.
 
 M2-A nimble install --offline -y exited 0 in 1750 ms. The same public API harness, copied outside the checkout and built with -d:release and only explicit installed NimAHK and WinIM paths, compiled in 7596 ms and passed the owned fixture in 287 ms. The 357040-byte executable's static import table listed KERNEL32.dll and msvcrt.dll. Clean-host execution, modal dialogs and user-input delivery remain pending.
+
+A read-only isolation inventory found VirtualBox 7.1.6 installed. The desktop account inventory returned one registered guest and no running guests. The guest was inaccessible and no guest was opened or started. WindowsSandbox.exe was absent from System32. This does not provide an isolated interactive session or a clean-host deployment fixture.
+
+## M2-B · GUI, screen image, isolated dialog, tray and COM
+
+The five synthetic image tests passed (exit 0, 8353 ms) and the synthetic public example found the expected signed match (exit 0, 5318 ms). The stable native window fixture and capture harness built in 4264 ms and 5347 ms respectively. The public image capture harness checked four known RGB pixels and an exact template against its owned HWND (exit 0, 365 ms). It did not read the user screen.
+
+The owned GUI harness verified Unicode state, typed control callbacks and cleanup (exit 0, 5540 ms). The GUI example ran its usage-only path (exit 0, 5203 ms). The MessageBox harness first encountered an empty desktop enumeration before its child created windows. The revised bounded loop treats an enumeration with no windows and no error as not ready. Its rebuild exited 0 in 5459 ms and the Yes and Cancel checks passed on a verified private non-input desktop (exit 0, 169 ms). No input desktop switch occurred. File dialogs remain pending.
+
+The corrected tray example compiled and ran its usage path (exit 0, 5761 ms). Explorer registration, notifications and menus remain pending on an isolated desktop. The COM Dictionary harness compiled and verified properties, methods, Unicode and cleanup (exit 0, 5925 ms), and the optional in-memory XML check verified object results and release (exit 0, 24 ms). The Office example ran usage only (exit 0, 6171 ms).
+
+M2-B nimble install --offline -y exited 0 in 1944 ms. An external release COM fixture compiled using installed paths only (exit 0, 6335 ms) and reran both native checks (exit 0, 83 ms). The 311046-byte executable listed KERNEL32.dll and msvcrt.dll in the static import table. No Office or clean-host run was attempted.
