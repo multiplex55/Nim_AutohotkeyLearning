@@ -22,6 +22,15 @@ proc checkDictionary() =
   let readback = dictionary.getProperty("Item", [comValue("nimahk")])
   doAssert readback.kind == comText and readback.text == value
 
+  const integerValue = -42
+  const floatValue = 12.5
+  discard dictionary.call("Add", [comValue("IntegerFixture"), comValue(integerValue)])
+  discard dictionary.call("Add", [comValue("FloatFixture"), comValue(floatValue)])
+  let integerReadback = dictionary.getProperty("Item", [comValue("integerfixture")])
+  doAssert integerReadback.kind == comInteger and integerReadback.integer == integerValue
+  let floatReadback = dictionary.getProperty("Item", [comValue("floatfixture")])
+  doAssert floatReadback.kind == comFloat and floatReadback.number == floatValue
+
   var missing = false
   try:
     discard dictionary.getProperty("NimAHKMissingFixtureMember")
@@ -36,7 +45,7 @@ proc checkDictionary() =
   except ValueError:
     rejected = true
   doAssert rejected
-  echo "Verified COM Automation property, method, Unicode and cleanup behavior"
+  echo "Verified COM Automation properties, methods, Unicode and numeric values, and cleanup"
 
 proc checkXmlObjects() =
   let session = openComSession()

@@ -411,3 +411,17 @@ Resumed from clean main at `46f0e5a`. Copied the three fixtures and shared test 
 `check_virtual_desktop_move.exe --verify-same-desktop` exited 0 in 96 ms under the desktop account, which was needed for the Shell COM service in the earlier query checks. It rejected invalid move arguments, invoked the native move method for its own nonactivating top-level window using its just-observed desktop ID, and confirmed the ID remained unchanged. No workspace was switched. On an approved disposable Shell host with two preexisting test virtual desktops, `--verify-isolated-move` waits for an operator switch, checks distinct source and destination IDs against fixture-owned windows, then moves and restores the source. That mode was left unrun.
 
 The tray and file-dialog fixtures each refused a deliberately mismatched profile before Shell interaction, exiting 1 as expected in 49 ms and 24 ms respectively. On an independently approved disposable Shell profile use `check_tray_shell.exe --verify-isolated-tray "<exact approved profile path>"`. The live mode requests a synthetic notification, prompts for visual confirmation and checks activation, context-menu selection and cleanup through public APIs. Windows can suppress notification display. The native popup requires a selection or cancellation. No tray icon or file picker was opened in this checkpoint.
+
+## M2-Q · Excel preflight and COM scalar round trips
+
+Resumed from clean main at `ee1552c`. A read-only `Microsoft.Win32.RegistryKey.OpenBaseKey(ClassesRoot, view).OpenSubKey('Excel.Application\CLSID', false)` probe found no registered CLSID in either Registry64 or Registry32. No Excel activation was attempted.
+
+Built `tests/fixtures/check_com.nim`, `tests/fixtures/check_office_excel.nim` and `examples/com_office.nim` from a fresh TEMP directory with their relative source layout. Commands used `nim c --hints:off -d:release --cc:gcc --parallelBuild:2 --ic:off --noNimblePath "--path:$package" "--path:$winim" "--nimcache:cache/$target" "--out:$target.exe" $source`. Only installed M2-O NimAHK and WinIM 4.0.0 were supplied. All build and usage commands in the table exited 0. After the initial Office fixture build reported an unused example import, made that import conditional and rebuilt the example and fixture in their existing caches. The table records the final runs.
+
+| External consumer | Build | Run |
+| --- | ---: | ---: |
+| `check_com.exe --xml` | 7256 ms | 123 ms |
+| `check_office_excel.exe` usage | 4199 ms | 95 ms |
+| `com_office.exe` usage | 4186 ms | 101 ms |
+
+The Dictionary fixture round-tripped synthetic Unicode text, a signed integer and an exact fractional double using the public APIs. The in-memory XML fixture exercised object access and session cleanup. `check_office_excel.exe --verify-isolated-excel 'NimAHK deliberately mismatched profile'` exited 1 in 46 ms with the expected profile guard message before Office activation. Excel workbook readback and cleanup remain pending. The live mode requires the exact independently approved disposable profile path and a registered Excel Automation server.

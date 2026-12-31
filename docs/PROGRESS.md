@@ -123,3 +123,7 @@ Added Open and Save APIs that accept an explicit initial filesystem folder. The 
 ## M2-P · owned virtual desktop call and tray preflight
 
 The installed release virtual-desktop fixture called the documented move API with its owned window's existing desktop ID and verified the assignment stayed the same. The manual two-desktop mode awaits an approved disposable Shell host. Added a tray fixture that shares the token-profile guard with the file-dialog fixture. Both rejected a mismatched profile before opening Shell UI. Live tray behavior, file pickers, cross-desktop movement and clean-host deployment remain pending.
+
+## M2-Q · Excel acceptance preflight and native COM scalar checks
+
+Added a disposable-profile Excel fixture that uses the same scratch workbook procedure as the public example. The example validates Unicode text and a fractional number in an unsaved workbook, restores event settings and closes the workbook without saving. Installed release runs verified fixture usage, the mismatched-profile rejection, and Dictionary scalar and XML object behavior. Neither local COM registry view had an Excel Application CLSID, so Excel activation and readback remain pending on an approved disposable profile with Excel installed.

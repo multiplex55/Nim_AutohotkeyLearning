@@ -168,6 +168,8 @@ Import `nimahk/tray`. `openTrayIcon(tooltip, onEvent, image)` creates a Unicode 
 
 Import `nimahk/com`. `openComSession()` initializes a single-threaded apartment on the calling thread. `createAutomation(session, progId)` activates a registered local Automation server. `call`, `getProperty`, and `setProperty` operate on primitive `ComValue` values. `callObject` and `getObject` return tracked Automation object handles. Perform calls and cleanup on the owner thread. Close individual objects when finished and close the session to release any remaining objects and balance COM initialization. Server calls are synchronous and can block. Reentrant operations on the same session raise `ValueError`, and HRESULT failures raise `ComError`. [Office Automation example](../examples/com_office.nim)
 
+The Excel example checks for a hidden Automation instance with no open workbooks before creating a scratch workbook. It exercises Unicode text and a fractional numeric value, and closes the scratch workbook without saving. Run the Office acceptance fixture only in an independently approved disposable profile with Excel installed. [Office acceptance fixture](../tests/fixtures/check_office_excel.nim)
+
 ## Directory change notifications
 
 Import `nimahk/filewatch`. `watchDirectory(path, recursive = false)` watches an explicit directory for name and last-write changes. `waitForChanges(watch, timeout)` returns an optional `FileChangeBatch` with Unicode paths relative to the watched directory. A zero timeout polls once. A timeout returns `none` and leaves the pending request armed. Windows can coalesce notifications. Rename records are separate and may span batches. Rebuild your directory snapshot when `rescanRequired` is true.
