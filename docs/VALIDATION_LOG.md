@@ -357,3 +357,11 @@ Resumed from clean main at `8a90610`. Windows PowerShell 5.1 parsed both scripts
 | Synthetic image matching | 78 ms |
 
 The existing-destination guard rejected a second build in 63 ms and left the original manifest unchanged. The verifier rejected a modified hash and a duplicate entry on a disposable copy in a combined 86 ms, before launching workloads. This run establishes local standalone execution only. No independently confirmed clean Windows target was available. Interactive input, clipboard, Shell and Office gates remain separate.
+
+## M2-L · input delivery preflight and release inspector
+
+Resumed from clean main at `481f4b3`. `nim c -d:release --hints:off --path:src "--path:$winim" "--path:$toml" --nimcache:nimcache/m2l-native-inspector-release --out:nimcache/m2l-native-inspector-release.exe src/features/uia_inspector/inspector_window.nim` exited 0 in 31822 ms using WinIM 4.0.0 and parsetoml 0.7.2. The executable was left unrun.
+
+Copied `tests/fixtures/check_input_delivery.nim` to a fresh TEMP directory. `nim c --hints:off -d:release --cc:gcc --parallelBuild:2 --ic:off --noNimblePath "--path:$package" "--path:$winim" "--nimcache:$cache/m2l-input-release" "--out:$cache/m2l-input-delivery.exe" check_input_delivery.nim` used installed NimAHK and WinIM paths and exited 0 in 6360 ms. The no-argument usage path exited 0 in 64 ms. `--verify-isolated-input` with `Default`, `Winlogon` and `Disconnect` each exited 1 with the expected guard message in 58 ms, 18 ms and 23 ms respectively, before creating any fixture window or reading the cursor.
+
+On an approved isolated host, start the executable on the separately named input desktop and supply that exact name after `--verify-isolated-input`. The executable verifies the desktop's name and input status and never switches desktops. The intended native checks are exact Unicode text in the focused owned Edit and synthetic-marked mouse down/up on the owned client. The guard and build evidence do not establish either delivery outcome. Drag, scroll, remap and OS hotkey checks are separate.

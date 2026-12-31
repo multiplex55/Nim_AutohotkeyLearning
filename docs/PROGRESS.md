@@ -103,3 +103,7 @@ Global hotstring replacement remains open. The existing application-fed matcher 
 ## M2-K · standalone verification bundle
 
 Added a builder that compiles five public examples with installed imports outside the checkout and packages them with a destination verifier. The complete bundle passed a local rehearsal with a Windows-only child PATH. The verifier checks hashes before launch, then checks bounded workload outcomes for system information, process lifecycle, single-instance guards, scalar messages and synthetic image matching. An independently confirmed toolchain-free Windows x64 host is still needed to establish clean-host acceptance. The other isolated Windows gates and the global hotstring implementation gap remain open.
+
+## M2-L · input delivery fixture and native inspector build
+
+Prepared the installed release fixture for exact Unicode input to its owned Edit and marked mouse delivery to its owned client area. It verifies a separately named input desktop and checks the target immediately before sending. Usage and rejection of system desktop names passed locally. Actual input delivery is still gated on an approved isolated session. The native inspector also linked in release mode and was left unrun.
