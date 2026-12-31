@@ -235,8 +235,48 @@ proc shellPath(item: ptr IShellItem): string =
                          cast[LPSTR](addr result[0]), size, nil, nil) != size:
     raiseOSError(osLastError(), "WideCharToMultiByte(file dialog path)")
 
+proc checkedInitialFolder(folder: string): string =
+  if folder.len == 0 or folder.len > maxPathUnits * 3 or '\0' in folder:
+    raise newException(ValueError, "Expected a bounded initial folder path without NUL")
+  let path = folder.replace('/', '\\')
+  let driveRooted = path.len >= 3 and path[0] in {'A'..'Z', 'a'..'z'} and
+    path[1] == ':' and path[2] == '\\'
+  if not driveRooted:
+    if not path.startsWith("\\\\"):
+      raise newException(ValueError, "Expected an absolute filesystem folder path")
+    let components = path[2 .. ^1].split('\\', maxsplit = 2)
+    if components.len < 2 or components[0] in ["", ".", ".."] or
+        components[1] in ["", ".", ".."]:
+      raise newException(ValueError, "Expected a UNC server and share")
+  for index, ch in path:
+    if ch in {'\x01'..'\x1f', '<', '>', '"', '|', '?', '*'} or
+        (ch == ':' and not (driveRooted and index == 1)):
+      raise newException(ValueError, "Expected a filesystem folder path")
+  let units = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+    cast[LPCCH](path.cstring), int32(path.len), nil, 0)
+  if units <= 0 or units > maxPathUnits:
+    raise newException(ValueError, "Initial folder must be bounded valid UTF-8")
+  if not dirExists(path):
+    raise newException(ValueError, "Initial folder must be an existing directory")
+  path
+
+proc setInitialFolder(dialog: ptr IFileDialog; folder: string) =
+  let wideFolder = newWideCString(folder)
+  var iid = IID_IShellItem
+  var instance: pointer
+  let status = SHCreateItemFromParsingName(wideFolder, nil, addr iid, addr instance)
+  let item = cast[ptr IShellItem](instance)
+  defer:
+    if item != nil:
+      discard item.Release()
+  checkResult(status, "SHCreateItemFromParsingName(initial folder)")
+  if item == nil:
+    raise newException(DialogError, "The initial folder returned no shell item")
+  checkResult(dialog.SetFolder(item), "IFileDialog.SetFolder")
+
 proc chooseFile(owner: DialogOwner; title, suggestedName: string;
-                filters: openArray[FileDialogFilter]; save: bool): Option[string] =
+                filters: openArray[FileDialogFilter]; save: bool;
+                initialFolder = ""): Option[string] =
   validateOwner(owner)
   validateText(title, "File dialog title")
   validateText(suggestedName, "Suggested file name")
@@ -271,6 +311,9 @@ proc chooseFile(owner: DialogOwner; title, suggestedName: string;
   else:
     flags = flags or DWORD(FOS_FILEMUSTEXIST)
   checkResult(dialog.SetOptions(flags), "IFileDialog.SetOptions")
+
+  if initialFolder.len != 0:
+    dialog.setInitialFolder(initialFolder)
 
   if title.len != 0:
     let wideTitle = newWideCString(title)
@@ -318,3 +361,17 @@ proc saveFileDialog*(owner: DialogOwner; title = ""; suggestedName = "";
   ## The caller opens or writes the file after success. Cancel returns none.
   ## The caller's thread must support STA COM. Failures raise OSError.
   return chooseFile(owner, title, suggestedName, filters, true)
+
+proc openFileDialogInFolder*(owner: DialogOwner; initialFolder: string; title = "";
+                             filters: openArray[FileDialogFilter] = []): Option[string] =
+  ## Open the file picker in an existing absolute filesystem directory.
+  ## The user can navigate elsewhere. Owner, cancellation and error semantics
+  ## are the same as openFileDialog.
+  return chooseFile(owner, title, "", filters, false, checkedInitialFolder(initialFolder))
+
+proc saveFileDialogInFolder*(owner: DialogOwner; initialFolder: string; title = "";
+                             suggestedName = "";
+                             filters: openArray[FileDialogFilter] = []): Option[string] =
+  ## Open the save picker in an existing absolute filesystem directory.
+  ## The user can navigate elsewhere. This does not create the selected file.
+  return chooseFile(owner, title, suggestedName, filters, true, checkedInitialFolder(initialFolder))

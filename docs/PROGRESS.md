@@ -115,3 +115,7 @@ Added bounded read and write operations for two-state and three-state classic ch
 ## M2-N · OS hotkey and remap acceptance preflight
 
 Added an operator-triggered mode to the existing guarded input fixture. The installed release executable built, and both modes rejected the three system desktop names locally. No hotkey was registered and no remapper was installed by these preflights. The full offline non-injecting task passed 13 modules and 60 assertions. The open gates index records which requirements need implementation, an approved isolated host, or a clean deployment target.
+
+## M2-O · explicit file dialog folders and Shell preflight
+
+Added Open and Save APIs that accept an explicit initial filesystem folder. The existing dialog APIs preserve their folder behavior. The installed release fixture rejected malformed folders and a mismatched process profile without opening a picker. Its live mode checks the actual token profile and input desktop before asking the operator to verify initial folder, Unicode paths and cancellation using synthetic files. Actual Open and Save acceptance remains pending on an approved disposable Shell profile.

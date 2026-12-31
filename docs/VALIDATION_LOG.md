@@ -381,3 +381,19 @@ Resumed from clean main at `b61a688`. `nimble test --offline`, with local `NIMBL
 The M2-L installed release build command was repeated from a fresh TEMP directory with the M2-M package and WinIM 4.0.0. It rebuilt the stable `nimcache/m2l-input-delivery.exe` in 7552 ms with exit 0. Usage exited 0 in 68 ms. In input mode, Default, Winlogon and Disconnect were refused with exit 1 in 56, 18 and 23 ms. In hook mode the same names were refused with exit 1 in 16, 17 and 17 ms. Those paths exit before window creation, hotkey registration or hook installation.
 
 On an approved isolated desktop, `m2l-input-delivery.exe --verify-isolated-hooks "<exact isolated desktop name>"` prompts for a physical Ctrl+Alt+Shift+F11 press/release followed by one F9 tap/release, with 20 seconds per gesture. The runtime expects OS hotkey dispatch, then a marked F10 press/release on the owned foreground window with no F9 leak. That execution remains pending. The fixture does not switch desktops.
+
+## M2-O · explicit file dialog folders and isolated Shell preflight
+
+Resumed from clean main at `1d66149`. `nim check --hints:off --path:src "--path:$winim" src/nimahk/dialogs.nim` exited 0 in 5529 ms. `nimble install --offline -y` with local `NIMBLE_DIR` and per-user script cache access exited 0 in 1872 ms.
+
+Copied `tests/fixtures/check_file_dialogs.nim`, `tests/fixtures/check_dialogs.nim` and `examples/dialogs.nim` to fresh TEMP. Each was built with `nim c --hints:off -d:release --cc:gcc --parallelBuild:2 --ic:off --noNimblePath "--path:$package" "--path:$winim" "--nimcache:cache/$target" "--out:$target.exe" "$target.nim"`. They used installed NimAHK and WinIM 4.0.0 only. Each build and workload below exited 0 with Windows-only PATH at runtime.
+
+| Workload | Build | Run |
+| --- | ---: | ---: |
+| `check_file_dialogs.exe --verify-folder-preflight` | 10102 ms | 104 ms |
+| `check_dialogs.exe --verify-private-dialog` | 9612 ms | 381 ms |
+| `dialogs.exe` usage | 10080 ms | 99 ms |
+
+The new preflight verified rejection of empty, relative, drive-relative, device, Shell namespace and embedded-NUL paths for both folder APIs. A deliberate mismatched expected profile passed the guard check, exiting 1 with the expected message in 44 ms before any Shell interaction. The private MessageBox and input-box regression passed on the existing private non-input desktop.
+
+On an independently approved disposable Shell profile, run `check_file_dialogs.exe --verify-isolated-file-dialog "<exact approved profile path>"`. The fixture checks the actual token profile and input desktop, then asks the operator to check the displayed initial folder, select a synthetic Unicode file or suggested Save path, and exercise cancellation. The Save path check expects no file creation. No file picker was opened in this checkpoint, so initial location, selection and cancellation remain unverified.

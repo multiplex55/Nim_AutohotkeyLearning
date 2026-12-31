@@ -144,6 +144,8 @@ Import `nimahk/dialogs`. `messageBox(owner, text, title, buttons, icon)` display
 
 `openFileDialog(owner, title, filters)` and `saveFileDialog(owner, title, suggestedName, filters)` return an optional UTF-8 filesystem path. Cancellation returns `none`, and Windows and COM failures raise `OSError` or its `DialogError` subtype. The file dialogs balance single-threaded COM initialization on the calling thread, preserve the working directory and suppress recent-file entries. The save dialog prompts on existing files and returns a path for the caller to write. [Dialog example](../examples/dialogs.nim)
 
+`openFileDialogInFolder(owner, initialFolder, title, filters)` and `saveFileDialogInFolder(owner, initialFolder, title, suggestedName, filters)` start in an explicitly supplied, existing absolute filesystem directory. The user can navigate elsewhere. Validate the returned path if the caller needs a particular directory. The functions reject invalid folder arguments before showing the dialog. [Win32 initial folder behavior](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-ifiledialog-setfolder)
+
 ## Lightweight Windows GUI
 
 Import `nimahk/gui`. `newGuiWindow(title, width, height)` creates a hidden window. Add a button, edit field, checkbox, or list with `addButton`, `addEdit`, `addCheckbox`, or `addList`, then call `show(window)` to display it. Control operations include `setText` and `text`, `setChecked` and `checked`, and `addItem`, `selectIndex` and `selectedIndex` for lists.
