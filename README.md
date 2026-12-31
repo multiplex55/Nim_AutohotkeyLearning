@@ -53,6 +53,25 @@ Copy `systeminfo.exe` to a Windows 10 or 11 x64 destination and run it from Powe
 
 The system information example ran locally with a Windows-only PATH. Clean-host verification is pending. [Validation log](docs/VALIDATION_LOG.md#one-shot-windows-compilation-benchmark)
 
+### Run the clean-host verification bundle
+
+Build the bundle on the development machine from a PowerShell session that permits local scripts. Supply explicit paths to the installed NimAHK and WinIM packages. The bundle contains release executables for system information, owned child process lifecycle, single-instance guards, scalar messages to a hidden owned window, and synthetic image matching. [Bundle builder](scripts/build-standalone-verification.ps1)
+
+From the checkout root, use the installed package variables above and choose a destination that does not exist under an existing parent directory.
+
+```powershell
+$bundle = Join-Path $env:TEMP "nimahk-verification-$([guid]::NewGuid())"
+& .\scripts\build-standalone-verification.ps1 -NimAhkPath $nimahk -WinImPath $winim -Destination $bundle
+```
+
+Copy the entire bundle to an approved disposable Windows 10 or 11 x64 host independently confirmed to have no Nim, Nimble, C compiler, or AutoHotkey installed. From the bundle directory, run:
+
+```powershell
+.\verify-standalone.ps1
+```
+
+The verifier checks the executable hashes against the bundle manifest, then scopes a Windows-only PATH to its workload runs. Keep its output together with the destination OS version, architecture, and how the destination's toolchain-free state was confirmed. A successful run on a development machine with a Windows-only PATH provides local evidence. Interactive input, clipboard and Shell behavior require separate isolated fixtures.
+
 ## Legacy runner and tools
 
 Build the existing TOML runner with `nimble runner`. Review your TOML actions before launching `nimcache/main.exe path/to/config.toml`. Some configurations send input or terminate processes. Use a disposable session for the UIA demo. The historical wNim inspector requires an adapted wNim 1.0.0 copy to build on the tested Nim toolchain. [Compatibility and release build record](docs/VALIDATION_LOG.md#m2-j--clipboard-benchmark-and-legacy-inspector-build)

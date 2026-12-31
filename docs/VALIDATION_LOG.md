@@ -336,3 +336,24 @@ The inspector release build exited 0 in 66390 ms under Nim 2.4.4 and GCC 11.1.0.
 `nim c --hints:off -d:release --path:src "--path:$winim" --nimcache:nimcache/m2j-clipboard-fixture --out:nimcache/m2j-clipboard-fixture.exe tests/fixtures/check_clipboard.nim`, with WinIM 4.0.0, exited 0 in 6798 ms. On a host approved for private station testing, the no-argument path runs assertions. The `--benchmark-private-clipboard` path measures synthetic read, write and conditional transform batches with three warmups and eleven samples of 256 operations. Both paths require a newly created private station and verified non-input desktop attachment. Neither ran here because the previous private station attempts were denied and the host conditions had not changed. No native clipboard measurements are available.
 
 `objdump -p` succeeded for both executables and listed `KERNEL32.dll` and `msvcrt.dll` as static imports. The inspector was 1565635 bytes and the clipboard fixture was 343740 bytes. WinIM also loads Windows APIs dynamically, so the import table alone does not prove runtime or clean-host acceptance.
+
+## M2-K · standalone bundle rehearsal
+
+Resumed from clean main at `8a90610`. Windows PowerShell 5.1 parsed both scripts successfully. An initial `powershell.exe -NoProfile -File scripts/build-standalone-verification.ps1 …` exited 1 in 312 ms with `UnauthorizedAccess` because its effective execution policy was Restricted. The supported PowerShell 7.6.9 session allowed local scripts. No policy was changed.
+
+```powershell
+& scripts/build-standalone-verification.ps1 -NimAhkPath $nimahk -WinImPath $winim -Destination $bundle
+& (Join-Path $bundle 'verify-standalone.ps1')
+```
+
+`$nimahk` was the installed M2-I package and `$winim` was installed WinIM 4.0.0. The local output was `nimcache/M2-K standalone verification`. All five release builds ran from fresh TEMP using explicit package paths and no Nimble search fallback. The builder finished in 32653 ms, and the verifier completed in 908 ms. All SHA-256 entries matched. Each executable exited 0 and emitted its expected result with a Windows-only child PATH.
+
+| Workload | Verifier elapsed |
+| --- | ---: |
+| System information and process/native x64 checks | 78 ms |
+| Owned process launch, wait and termination | 92 ms |
+| Cross-process single-instance guard | 105 ms |
+| Owned scalar window messages | 264 ms |
+| Synthetic image matching | 78 ms |
+
+The existing-destination guard rejected a second build in 63 ms and left the original manifest unchanged. The verifier rejected a modified hash and a duplicate entry on a disposable copy in a combined 86 ms, before launching workloads. This run establishes local standalone execution only. No independently confirmed clean Windows target was available. Interactive input, clipboard, Shell and Office gates remain separate.
