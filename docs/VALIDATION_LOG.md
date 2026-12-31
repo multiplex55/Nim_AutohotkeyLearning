@@ -431,3 +431,17 @@ The Dictionary fixture round-tripped synthetic Unicode text, a signed integer an
 Resumed from clean main at `c2be365`. `nim c -r --hints:off --path:src --nimcache:nimcache/test_hotstrings --out:nimcache/test_hotstrings.exe tests/test_hotstrings.nim` exited 0 in 3891 ms. The twelve assertions cover the existing streaming matcher and new cases for Unicode byte offsets, exact observed suffix, rule priority, boundary matching, full UTF-8 validation and preservation of streaming state. The checkout example built in 5107 ms and its committed edit path exited 0 in 202 ms before the additional moved-caret assertion was added for the final release run.
 
 `nimble install --offline -y` with local `NIMBLE_DIR` and per-user script cache access exited 0 in 1921 ms. In fresh TEMP, `nim c --hints:off -d:release --cc:gcc --parallelBuild:2 --ic:off --noNimblePath "--path:$package" --nimcache:cache --out:hotstrings.exe hotstrings.nim` selected only the updated installed NimAHK package and exited 0 in 5518 ms. Both modes ran with a Windows-only PATH. Default streaming output matched the existing example (98 ms). `--verify-committed-edit` passed (9 ms), applying the Unicode replacement, preserving the delimiter and trailing text, and rejecting stale revision, changed expected text and moved caret. No external application text or physical input was accessed. Third-party committed-text sourcing and automatic replacement remain pending.
+
+## M2-S · isolated fixture bundle and deployment regression
+
+Resumed from clean main at `81ebe5b`. Windows PowerShell 5.1 parsed the updated builder successfully. PowerShell 7 ran both build modes with the installed M2-R NimAHK and WinIM 4.0.0 roots. The paths below are the local outputs under the checkout's ignored cache.
+
+```powershell
+& scripts/build-standalone-verification.ps1 -NimAhkPath $nimahk -WinImPath $winim -Destination 'nimcache/M2-S isolated verification' -IsolatedFixtures
+& scripts/build-standalone-verification.ps1 -NimAhkPath $nimahk -WinImPath $winim -Destination 'nimcache/M2-S standalone verification'
+& 'nimcache/M2-S standalone verification/verify-standalone.ps1'
+```
+
+The isolated build completed in 50776 ms. The bundle contained exactly six executables, the SHA-256 manifest and the manual guide. All six hashes matched and the bundled guide matched the source copy. The file-dialog malformed-folder preflight and input usage path exited 0. The local output log is `nimcache/m2s-isolated-build.log`. No live mode was run.
+
+The default build completed in 32488 ms and its verifier finished in 871 ms. System information, process lifecycle, single-instance guard, scalar window messages and synthetic image matching passed in 77, 96, 94, 265 and 75 ms with a Windows-only child PATH. The combined rehearsal exited 0. The local output log is `nimcache/m2s-standalone-build.log`. Independently approved isolated execution and clean-host deployment remain pending.

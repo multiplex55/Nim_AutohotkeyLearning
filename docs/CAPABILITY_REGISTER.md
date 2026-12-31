@@ -41,7 +41,7 @@ The M2-N offline Nimble task passed all 13 modules and 60 assertions, including 
 
 ## Open acceptance gates by goal phase
 
-Use the evidence matrix above and the linked command records to assess the [approved goal](GOAL.md). This index tracks open implementation and verification gates.
+Use the evidence matrix above and the linked command records to assess the [approved goal](GOAL.md). The [isolated bundle guide](../scripts/ISOLATED-ACCEPTANCE.md) gives operator commands for six of the prepared fixture executables. This index tracks open implementation and verification gates.
 
 | Phase | Open gate |
 | --- | --- |

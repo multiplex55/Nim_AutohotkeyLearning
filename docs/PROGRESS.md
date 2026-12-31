@@ -131,3 +131,7 @@ Added a disposable-profile Excel fixture that uses the same scratch workbook pro
 ## M2-R · committed hotstring edit planning
 
 Added a stateless edit planner that matches a caller-supplied committed prefix and returns the exact UTF-8 suffix and replacement. The public example verifies revision, caret and expected text before applying an edit to a synthetic document. Both public example modes passed from installed release imports. Third-party committed-text sourcing, global delivery and the other isolated acceptance gates remain open.
+
+## M2-S · isolated acceptance bundle
+
+The bundle builder can now package six operator-run fixtures for input, clipboard, file dialogs, tray, Excel and virtual desktops. The local bundle includes a hash manifest and a guide with prerequisites, commands and expected evidence. Hashes and safe preflights passed locally. Live modes still require the independently approved environments listed in the guide. The clean-host standalone workflow remains separate, and third-party hotstring integration remains open.

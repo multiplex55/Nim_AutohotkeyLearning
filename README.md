@@ -72,6 +72,17 @@ Copy the entire bundle to an approved disposable Windows 10 or 11 x64 host indep
 
 The verifier checks the executable hashes against the bundle manifest, then scopes a Windows-only PATH to its workload runs. Keep its output together with the destination OS version, architecture, and how the destination's toolchain-free state was confirmed. A successful run on a development machine with a Windows-only PATH provides local evidence. Interactive input, clipboard and Shell behavior require separate isolated fixtures.
 
+### Build fixtures for isolated acceptance
+
+Build the separate operator-run bundle for input, clipboard, Shell dialogs and tray, Excel, and virtual-desktop checks. Use a new destination under an existing parent directory.
+
+```powershell
+$isolatedBundle = Join-Path $env:TEMP "nimahk-isolated-$([guid]::NewGuid())"
+& .\scripts\build-standalone-verification.ps1 -NimAhkPath $nimahk -WinImPath $winim -Destination $isolatedBundle -IsolatedFixtures
+```
+
+The builder packages the executables without launching them. The bundled guide explains hash verification, host approval and prerequisites for each manual check. [Isolated acceptance guide](scripts/ISOLATED-ACCEPTANCE.md)
+
 ## Legacy runner and tools
 
 Build the existing TOML runner with `nimble runner`. Review your TOML actions before launching `nimcache/main.exe path/to/config.toml`. Some configurations send input or terminate processes. Use a disposable session for the UIA demo. The historical wNim inspector requires an adapted wNim 1.0.0 copy to build on the tested Nim toolchain. [Compatibility and release build record](docs/VALIDATION_LOG.md#m2-j--clipboard-benchmark-and-legacy-inspector-build)
