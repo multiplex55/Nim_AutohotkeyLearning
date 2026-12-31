@@ -17,6 +17,12 @@ type
     uiaChildren, uiaDescendants
   UiaInvokeResult* = enum
     uiaInvoked, uiaNotFound, uiaInvokeUnsupported
+  UiaValueStatus* = enum
+    uiaValueNotFound, uiaValueUnsupported, uiaValueProtected, uiaValueReadOnly,
+    uiaValueOk
+  UiaValueRead* = object
+    status*: UiaValueStatus
+    value*: string ## Populated on success. An empty value can be successful.
   UiaSelector* = object
     automationId*, className*: string
     controlType*: int32
@@ -197,3 +203,75 @@ proc invokeControl*(session: UiaSession; window: UiaWindow; selector: UiaSelecto
     return uiaInvokeUnsupported
   checkHr(pattern.Invoke(), "Invoke")
   uiaInvoked
+
+proc requireSOk(hr: HRESULT; operation: string) =
+  checkHr(hr, operation)
+  if hr != S_OK:
+    var error = newException(UiaError, operation & " returned an unexpected success status")
+    error.hresult = int32(hr)
+    raise error
+
+proc openValuePattern(element: ptr IUIAutomationElement;
+                      pattern: var ptr IUIAutomationValuePattern): UiaValueStatus =
+  if element == nil:
+    return uiaValueNotFound
+  var isPassword: BOOL = TRUE
+  requireSOk(element.get_CurrentIsPassword(addr isPassword), "CurrentIsPassword")
+  if isPassword != FALSE:
+    return uiaValueProtected
+
+  var patternObject: pointer
+  let hr = element.GetCurrentPatternAs(UIA_ValuePatternId,
+    addr IID_IUIAutomationValuePattern, addr patternObject)
+  pattern = cast[ptr IUIAutomationValuePattern](patternObject)
+  if hr == UIA_E_NOTSUPPORTED:
+    return uiaValueUnsupported
+  checkHr(hr, "GetCurrentPatternAs(Value)")
+  if pattern == nil:
+    return uiaValueUnsupported
+  uiaValueOk
+
+proc readControlValue*(session: UiaSession; window: UiaWindow;
+                       selector: UiaSelector; scope = uiaChildren): UiaValueRead =
+  ## Resolve a fresh match below the supplied window and read its Value pattern.
+  ## Controls reported as password fields are refused. The value can be empty
+  ## on success. Provider calls are synchronous and failures raise UiaError.
+  let element = session.findElement(window, selector, scope)
+  var pattern: ptr IUIAutomationValuePattern
+  var value: BSTR
+  defer:
+    SysFreeString(value)
+    if pattern != nil: discard pattern.Release()
+    if element != nil: discard element.Release()
+  result.status = openValuePattern(element, pattern)
+  if result.status == uiaValueOk:
+    requireSOk(pattern.get_CurrentValue(addr value), "CurrentValue")
+    result.value = decodeBstr(value)
+
+proc setControlValue*(session: UiaSession; window: UiaWindow;
+                      selector: UiaSelector; value: string;
+                      scope = uiaChildren): UiaValueStatus =
+  ## Resolve a fresh match and ask its Value provider to replace the value.
+  ## Use a selector that uniquely identifies the intended control. Password
+  ## and read-only fields are refused. Provider calls are synchronous and can
+  ## wait on the target. Success reports provider acceptance.
+  if '\0' in value or validateUtf8(value) >= 0:
+    raise newException(ValueError, "Expected a valid UTF-8 UI Automation value without NUL")
+  let element = session.findElement(window, selector, scope)
+  var pattern: ptr IUIAutomationValuePattern
+  defer:
+    if pattern != nil: discard pattern.Release()
+    if element != nil: discard element.Release()
+  result = openValuePattern(element, pattern)
+  if result != uiaValueOk:
+    return
+
+  var isReadOnly: BOOL = TRUE
+  requireSOk(pattern.get_CurrentIsReadOnly(addr isReadOnly), "CurrentIsReadOnly")
+  if isReadOnly != FALSE:
+    return uiaValueReadOnly
+  let text = SysAllocString(newWideCString(value))
+  if text == nil:
+    raise newException(UiaError, "Could not allocate a UI Automation value")
+  defer: SysFreeString(text)
+  requireSOk(pattern.SetValue(text), "SetValue")

@@ -7,6 +7,8 @@ import nimahk/[controls, processes, uia, waits]
 const
   fixtureClass = "NimAHK.NativeFixture"
   editId = 101'i32
+  readOnlyEditId = 102'i32
+  passwordEditId = 103'i32
   editControlType = 50004'i32
   buttonId = 201'i32
   buttonControlType = 50000'i32
@@ -80,6 +82,35 @@ proc checkFixture(executable: string) =
     let matchedButton = session.findControl(window, buttonSelector)
     doAssert matchedButton.isSome and matchedButton.get.canInvoke
     doAssert cmpIgnoreCase(matchedButton.get.className, "Button") == 0
+
+    let editSelector = UiaSelector(automationId: $editId, controlType: editControlType)
+    let initial = session.readControlValue(window, editSelector)
+    doAssert initial.status == uiaValueOk and initial.value == ""
+    const unicodeValue = "Fixture: \u03A9 \u{1F98A}"
+    doAssert session.setControlValue(window, editSelector, unicodeValue) == uiaValueOk
+    let updated = session.readControlValue(window, editSelector)
+    doAssert updated.status == uiaValueOk and updated.value == unicodeValue
+    doAssert getControlText(editControl.get) == unicodeValue
+    doAssert session.setControlValue(window, editSelector, "") == uiaValueOk
+    doAssert getControlText(editControl.get) == ""
+
+    doAssert session.readControlValue(window, missing).status == uiaValueNotFound
+    doAssert session.setControlValue(window, missing, "unused") == uiaValueNotFound
+    doAssert session.readControlValue(window, buttonSelector).status == uiaValueUnsupported
+    doAssert session.setControlValue(window, buttonSelector, "unused") == uiaValueUnsupported
+
+    let readOnlySelector = UiaSelector(automationId: $readOnlyEditId, controlType: editControlType)
+    let readOnly = session.readControlValue(window, readOnlySelector)
+    doAssert readOnly.status == uiaValueOk and readOnly.value == "Fixture read-only"
+    doAssert session.setControlValue(window, readOnlySelector, "unused") == uiaValueReadOnly
+    let unchanged = session.readControlValue(window, readOnlySelector)
+    doAssert unchanged.status == uiaValueOk and unchanged.value == readOnly.value
+
+    let passwordSelector = UiaSelector(automationId: $passwordEditId, controlType: editControlType)
+    let protected = session.readControlValue(window, passwordSelector)
+    doAssert protected.status == uiaValueProtected and protected.value == ""
+    doAssert session.setControlValue(window, passwordSelector, "unused") == uiaValueProtected
+
     doAssert getControlText(editControl.get) != invokedText
     doAssert session.invokeControl(window, buttonSelector) == uiaInvoked
     doAssert waitUntil(proc(): bool = getControlText(editControl.get) == invokedText,
@@ -92,7 +123,7 @@ proc checkFixture(executable: string) =
   let status = child.waitForExit(shutdownTimeout)
   if status.isNone or status.get() != 0:
     raise newException(IOError, "Fixture did not shut down cleanly")
-  echo "Verified UI Automation selectors and Invoke against the owned fixture"
+  echo "Verified UI Automation selectors, Invoke and Value against the owned fixture"
 
 when isMainModule:
   if paramCount() != 1:

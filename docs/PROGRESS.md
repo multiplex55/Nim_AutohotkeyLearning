@@ -79,3 +79,7 @@ Added selective application-defined scalar sends and posts for cooperating Windo
 ## M2-F · native input box, pixel tests and troubleshooting
 
 Added a Unicode modal input box. The private non-input fixture verified native result handling and owner restoration. The pixel suite exercises real GDI reads on an owned memory bitmap and is wired into the default test task. Added a pixel example and troubleshooting for focus, clipboard contention, integrity, keyboard layouts, DPI and UI Automation. External installed release consumers established local dialog and GUI behavior and pixel example startup. Pending checks include live screen sampling, interactive input and focus, Shell-dependent dialogs and tray, Office Automation, and clean-host deployment. Continue independent Phase C and D gaps and the remaining Phase F acceptance work while an approved isolated Windows session is unavailable.
+
+## M2-G · UI Automation Value and monitor work areas
+
+Added scoped Value pattern reads and writes with distinct missing, unsupported, protected and read-only results. The owned native fixture covers Unicode and empty values, blocked writes and the existing Invoke behavior. Added a read-only value example mode and a monitor work-area migration recipe. The validation log records the external consumer campaign. The isolated input, Shell, Office and clean-host gates remain pending.

@@ -262,3 +262,18 @@ Built the following consumers in fresh TEMP directories with `nim c --hints:off 
 | `pixels.exe` | 5915 ms | 188 ms | Usage only |
 
 Live screen sampling, input-desktop focus and typing, file dialog acceptance, and clean-host deployment remain pending.
+
+## M2-G · Value pattern and external owned-fixture checks
+
+Resumed from clean main at `b1bd2ea`. Checkout builds used `nim c --hints:off --path:src "--path:$winim"` with separate persistent caches and outputs. The `native_window.nim` build refreshed `nimcache/native-fixture.exe` in 5576 ms. `check_uia_selectors.nim` built in 9277 ms and passed against that executable in 6845 ms. `examples/uia_selectors.nim` built in 7482 ms and its usage path ran in 91 ms. Each command exited 0.
+
+After tightening the Value write success check to require `S_OK`, `nimble install --offline -y` with local `NIMBLE_DIR` and per-user script cache access exited 0 in 1819 ms. The external consumers were built in fresh TEMP directories using only installed NimAHK and WinIM paths with `nim c --hints:off -d:release --cc:gcc --parallelBuild:2 --ic:off "--path:$nimahk" "--path:$winim"` and per-target `--nimcache` and `--out`. All results in the table exited 0. Runs used a Windows-only PATH. The monitor consumer used the M2-F install.
+
+| External command | Build | Run | Verified scope |
+| --- | ---: | ---: | --- |
+| `monitors.exe --list` | 6327 ms | 92 ms | Monitor bounds and work area |
+| `check_uia_selectors.exe <native-fixture.exe>` | 10063 ms | 6594 ms | Owned selectors and Invoke, Unicode and empty Value reads/writes, missing/unsupported results, read-only value preservation and password refusal |
+| `check_native_window.exe <native-fixture.exe>` | 4036 ms | 188 ms | Owned classic Edit lookup and Unicode round-trip, geometry, coordinate mapping, window state and cleanup |
+| `check_window_images.exe <native-fixture.exe>` | 7107 ms | 131 ms | Owned client capture, four marker pixels and template matching |
+
+The first external classic-control regression built in 8323 ms and exited 1 in 147 ms. It used the newly assigned read-only control ID as its missing ID. The rerun used an unused ID and preserved the missing-target assertion. The campaign used synthetic data and generated no desktop input. Actual interactive input and focus, inspector interactions, live screen sampling, and clean-host deployment remain pending.

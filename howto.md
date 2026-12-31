@@ -30,6 +30,17 @@ Import the capability modules your script uses. See the [public API](docs/API_DE
 | `RunWait` | Use `launchProcess(exe, args)` and `waitForExit(child, initDuration(seconds = 5))` from `nimahk/processes`. A timeout returns `none` and leaves the child running. Close the owned handle when finished. The [process example](examples/processes.nim) uses its own disposable child. |
 | `SetTimer` | Use `newScheduler()` from `nimahk/timers` and schedule a callback with `after` or `every`. Call `tick()` regularly on the same thread and use the returned handle to cancel. The [timer example](examples/timers.nim) runs to completion without a background thread. |
 
+### List monitor work areas
+
+When porting AutoHotkey's `MonitorGetWorkArea`, use `listMonitors()` from `nimahk/monitors`. To see the current layout, build and run the [read-only monitor example](examples/monitors.nim) from the checkout after installation.
+
+```powershell
+nim c --path:src --out:nimcache/monitors.exe examples/monitors.nim
+./nimcache/monitors.exe --list
+```
+
+Each line reports a monitor's full bounds and its usable work area, with the primary monitor labeled. Use the work area to plan window placement around the taskbar. The rectangles contain signed `x` and `y` coordinates plus width and height in the calling thread's DPI context. Read the geometry again after changing the display layout or scaling.
+
 ### Build and deploy a script
 
 After installing the library, copy a read-only example such as [list_windows.nim](examples/list_windows.nim) to a script directory. Build from that directory:

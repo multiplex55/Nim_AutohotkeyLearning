@@ -123,6 +123,10 @@ Import `nimahk/uia`. `openUia()` enters the current thread's multithreaded COM a
 
 `invokeControl(session, window, selector, scope = uiaChildren)` resolves the element again and requests its Invoke pattern. It returns `uiaInvoked`, `uiaNotFound`, or `uiaInvokeUnsupported`. COM failures raise `UiaError`. A successful request can complete asynchronously in the target application. Verify the expected effect separately.
 
+`readControlValue(session, window, selector, scope = uiaChildren)` resolves a fresh match and returns a `UiaValueRead`. Its `value` is meaningful when `status` is `uiaValueOk`, including an empty string. `setControlValue(session, window, selector, value, scope = uiaChildren)` takes UTF-8 text without embedded NUL and returns `uiaValueOk` when the provider accepts the replacement. Use a selector that uniquely identifies the intended control.
+
+Both calls distinguish missing controls, unsupported Value patterns, and controls the provider identifies as passwords with `uiaValueNotFound`, `uiaValueUnsupported`, and `uiaValueProtected`. Writes also return `uiaValueReadOnly` for read-only controls. COM and provider failures raise `UiaError`. Calls run synchronously and can wait on the target provider. [UI Automation Value pattern](https://learn.microsoft.com/en-us/windows/win32/api/uiautomationclient/nn-uiautomationclient-iuiautomationvaluepattern)
+
 ## Monitors and pixels
 
 Import `nimahk/monitors` for signed virtual-screen coordinates in the caller's DPI context. `listMonitors()` returns monitor bounds, work areas and the primary flag. `primaryMonitor()` returns an optional primary monitor. `nearestMonitor(point)` returns the containing or nearest monitor when available. `virtualDesktopBounds()` returns the optional enclosing rectangle, which can contain gaps. Borrowed monitor handles can become invalid when the display configuration changes. [Monitor example](../examples/monitors.nim)

@@ -1,5 +1,6 @@
 ## Start on an isolated interactive desktop and wait for READY on stdout.
 ## The title is "NimAHK native fixture <pid>" and the edit control ID is 101.
+## The read-only and password edit control IDs are 102 and 103.
 ## Clicking the button (ID 201) writes "fixture button invoked" to that edit.
 ## The client image has a four-color marker at (224, 52), sized 16 by 8.
 ## Post WM_CLOSE to the verified window for a normal exit. The fixture
@@ -10,6 +11,8 @@ import winim/lean
 
 const
   editId = 101'i32
+  readOnlyEditId = 102'i32
+  passwordEditId = 103'i32
   buttonId = 201'i32
   lifetimeTimer = UINT_PTR(1)
   lifetimeMs = 60_000'i32
@@ -113,6 +116,18 @@ proc runFixture(): int =
     window, HMENU(buttonId), instance, nil)
   if button == 0:
     raiseOSError(osLastError(), "CreateWindowExW (button)")
+
+  let editClass = newWideCString("EDIT")
+  let readOnlyEdit = CreateWindowExW(WS_EX_CLIENTEDGE, editClass,
+    newWideCString("Fixture read-only"), WS_CHILD or WS_VISIBLE or ES_READONLY,
+    256, 52, 108, 28, window, HMENU(readOnlyEditId), instance, nil)
+  if readOnlyEdit == 0:
+    raiseOSError(osLastError(), "CreateWindowExW (read-only edit)")
+  let passwordEdit = CreateWindowExW(WS_EX_CLIENTEDGE, editClass,
+    newWideCString("synthetic"), WS_CHILD or WS_VISIBLE or ES_PASSWORD,
+    376, 52, 60, 28, window, HMENU(passwordEditId), instance, nil)
+  if passwordEdit == 0:
+    raiseOSError(osLastError(), "CreateWindowExW (password edit)")
 
   let started = GetTickCount64()
   if SetTimer(window, lifetimeTimer, lifetimeMs, nil) == 0:

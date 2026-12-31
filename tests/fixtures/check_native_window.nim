@@ -20,7 +20,7 @@ proc checkEditText(window, edit: HWND; pid: int) =
   doAssert discovered.isSome, "Expected to discover the fixture Edit by class and ID"
   let control = discovered.get
   doAssert control.handle == edit and windowProcess(control.handle) == DWORD(pid)
-  doAssert findChildControl(window, "Edit", some(editId + 1'i32)).isNone
+  doAssert findChildControl(window, "Edit", some(high(int32))).isNone
   doAssert getControlText(control) == "", "Fixture edit should start empty"
 
   const text = "Fixture: \u03A9 \u{1F98A}"
