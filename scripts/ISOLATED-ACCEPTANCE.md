@@ -10,7 +10,8 @@ From the bundle directory, verify the executable hashes before running any fixtu
 $files = @(
   'check_input_delivery.exe', 'check_clipboard.exe',
   'check_file_dialogs.exe', 'check_tray_shell.exe',
-  'check_office_excel.exe', 'check_virtual_desktop_move.exe'
+  'check_office_excel.exe', 'check_virtual_desktop_move.exe',
+  'check_live_screen.exe'
 )
 $manifest = @(Get-Content -LiteralPath '.\SHA256SUMS.txt')
 if ($manifest.Count -ne $files.Count) { throw 'Unexpected manifest entry count' }
@@ -22,7 +23,7 @@ foreach ($file in $files) {
 
 ## Run checks individually
 
-Set `$desktop` to the exact separately named input desktop approved for keyboard and mouse testing. The input fixture confirms that the calling thread is on that desktop and that it receives input. Set `$profile` to the exact independently approved disposable Windows profile path for the Shell and Excel checks. Those fixtures compare the process token's profile and check the input desktop before launch. Supply the values only on the approved host.
+Set `$desktop` to the exact separately named input desktop approved for keyboard and mouse testing. The input fixture confirms that the calling thread is on that desktop and that it receives input. Set `$profile` to the exact independently approved disposable Windows profile path for the Shell, Excel and live screen checks. Those fixtures compare the process token's profile and check the input desktop before launch. Supply the values only on the approved host.
 
 | Check | Command | Required setup and success evidence |
 | --- | --- | --- |
@@ -35,6 +36,7 @@ Set `$desktop` to the exact separately named input desktop approved for keyboard
 | Excel | `.\check_office_excel.exe --verify-isolated-excel $profile` | Use a disposable profile with Excel registered for COM Automation. Expect `Verified Unicode and numeric cells in an unsaved Excel workbook`. The fixture closes its scratch workbook without saving. |
 | Virtual desktop, same assignment | `.\check_virtual_desktop_move.exe --verify-same-desktop` | Use the approved Shell host. Expect `Verified virtual desktop move API with an unchanged owned-window assignment`. |
 | Virtual desktop, move and restore | `.\check_virtual_desktop_move.exe --verify-isolated-move` | Use an approved disposable Shell host with two existing test virtual desktops and switch manually when prompted. Expect `Verified moving and restoring an owned window between two virtual desktops`. |
+| Live pixels and screen-region capture | `.\check_live_screen.exe --verify-isolated-screen $profile` | Use the approved disposable profile. Bring the window titled NimAHK synthetic screen fixture to the foreground within 20 seconds and keep it unobstructed. The fixture samples a tiny owned client region, saves no capture output, and closes its window. Expect `Verified live pixel reads, pixel search, region capture, and image match on the owned marker`. Record the monitor and scaling conditions. Keep mixed-DPI behavior pending if the run did not exercise it. |
 
 The file-dialog fixture also accepts `--verify-folder-preflight` to check malformed folder arguments without opening a picker. Its success marker is `Verified malformed file dialog folders are rejected`.
 

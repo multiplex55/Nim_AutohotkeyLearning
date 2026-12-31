@@ -135,3 +135,9 @@ Added a stateless edit planner that matches a caller-supplied committed prefix a
 ## M2-S · isolated acceptance bundle
 
 The bundle builder can now package six operator-run fixtures for input, clipboard, file dialogs, tray, Excel and virtual desktops. The local bundle includes a hash manifest and a guide with prerequisites, commands and expected evidence. Hashes and safe preflights passed locally. Live modes still require the independently approved environments listed in the guide. The clean-host standalone workflow remains separate, and third-party hotstring integration remains open.
+
+## M2-T · live screen fixture preflight
+
+Added an operator-run fixture for real pixel reads, pixel search and screen-region capture against a synthetic four-color marker. It checks the approved profile, input desktop and owned foreground window before sampling. The new fixture is the seventh executable in the isolated bundle. Live screen sampling, mixed-DPI behavior and the remaining isolated and clean-host acceptance checks are still pending.
+
+User requested a stop at this checkpoint. [Pause record and kickstart prompt](stalls/20261231T174350Z.md).

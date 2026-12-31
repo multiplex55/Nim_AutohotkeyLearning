@@ -52,7 +52,8 @@ try {
     if ($IsolatedFixtures) {
         $targets = @(
             'check_input_delivery', 'check_clipboard', 'check_file_dialogs',
-            'check_tray_shell', 'check_office_excel', 'check_virtual_desktop_move'
+            'check_tray_shell', 'check_office_excel', 'check_virtual_desktop_move',
+            'check_live_screen'
         )
         $checkoutSource = Join-Path $repo 'tests/fixtures'
         $stagedTests = (New-Item -ItemType Directory -Path (Join-Path $stage.FullName 'tests')).FullName

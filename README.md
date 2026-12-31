@@ -74,7 +74,7 @@ The verifier checks the executable hashes against the bundle manifest, then scop
 
 ### Build fixtures for isolated acceptance
 
-Build the separate operator-run bundle for input, clipboard, Shell dialogs and tray, Excel, and virtual-desktop checks. Use a new destination under an existing parent directory.
+Build the separate operator-run bundle for input, clipboard, Shell dialogs and tray, Excel, virtual desktops, and live screen checks. Use a new destination under an existing parent directory.
 
 ```powershell
 $isolatedBundle = Join-Path $env:TEMP "nimahk-isolated-$([guid]::NewGuid())"
