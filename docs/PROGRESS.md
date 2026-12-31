@@ -107,3 +107,7 @@ Added a builder that compiles five public examples with installed imports outsid
 ## M2-L · input delivery fixture and native inspector build
 
 Prepared the installed release fixture for exact Unicode input to its owned Edit and marked mouse delivery to its owned client area. It verifies a separately named input desktop and checks the target immediately before sending. Usage and rejection of system desktop names passed locally. Actual input delivery is still gated on an approved isolated session. The native inspector also linked in release mode and was left unrun.
+
+## M2-M · classic checkbox states and report inbox example
+
+Added bounded read and write operations for two-state and three-state classic checkboxes. The owned Windows fixture passed checkbox transitions, invalid state and target rejection, and the existing Unicode Edit checks from source and installed release imports. The existing UIA and image consumers passed against the updated fixture. Added and verified a report inbox example that waits for a producer's Unicode rename and rejects stale files. Interactive Windows and clean-host acceptance remain pending.

@@ -116,6 +116,8 @@ Import `nimahk/controls`. `findChildControl(parent, className = "", controlId = 
 
 `getControlText(control)` and `setControlText(control, text)` use system text messages for a standard Unicode Edit in another process. They recheck the target, refuse password controls and support up to 65,536 UTF-16 units. The timeout defaults to 250 milliseconds per message and accepts positive durations up to 60 seconds. A timeout reported by Windows raises `ControlTimeoutError`. A timed-out write may still have changed the target, so verify its state before any retry. [Control discovery example](../examples/controls.nim)
 
+`getControlCheckState(control)` and `setControlCheckState(control, state)` use bounded Win32 messages for standard two-state or three-state checkboxes in another process. The state can be `controlUnchecked`, `controlChecked`, or `controlIndeterminate`. A two-state checkbox rejects an indeterminate write. A setter sends a state change without simulating a click or sending a click notification. Verify the state if the target application can update it concurrently. The same timeout and borrowed-control rules apply. [Win32 checkbox state](https://learn.microsoft.com/en-us/windows/win32/controls/bm-getcheck)
+
 ## UI Automation selectors
 
 Import `nimahk/uia`. `openUia()` enters the current thread's multithreaded COM apartment and returns a `UiaSession`. An existing single-threaded apartment raises `UiaError`. Prefer a dedicated UI Automation thread and call `close(session)` on that thread before it exits.
@@ -169,6 +171,8 @@ Import `nimahk/com`. `openComSession()` initializes a single-threaded apartment 
 Import `nimahk/filewatch`. `watchDirectory(path, recursive = false)` watches an explicit directory for name and last-write changes. `waitForChanges(watch, timeout)` returns an optional `FileChangeBatch` with Unicode paths relative to the watched directory. A zero timeout polls once. A timeout returns `none` and leaves the pending request armed. Windows can coalesce notifications. Rename records are separate and may span batches. Rebuild your directory snapshot when `rescanRequired` is true.
 
 Serialize operations on each watch. `close(watch)` cancels and drains pending I/O before releasing handles. Cleanup can block while the filesystem acknowledges cancellation. [Directory watch example](../examples/filewatch.nim)
+
+The report inbox example waits for a producer to rename temporary output to an exact file name. It rejects an existing final file before announcing readiness. Start the producer after the readiness message so the watch can observe the rename. [Report inbox example](../examples/watch_inbox.nim)
 
 ## Current-user registry values
 

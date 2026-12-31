@@ -1,4 +1,4 @@
-## Classic direct child control discovery and bounded Unicode edit access.
+## Classic direct child control discovery and bounded edit and checkbox access.
 
 import std/[options, os, strutils, times, unicode]
 import winim/lean
@@ -13,6 +13,8 @@ type
     id*: int32
     processId, threadId: DWORD
   ControlTimeoutError* = object of OSError
+  ControlCheckState* = enum
+    controlUnchecked, controlChecked, controlIndeterminate
 
 const
   defaultControlTimeout* = initDuration(milliseconds = 250)
@@ -59,7 +61,7 @@ proc findChildControl*(parent: WindowHandle; className = "";
       return some(ControlInfo(handle: child, parent: parent,
         className: actualClass, id: id, processId: processId, threadId: threadId))
 
-proc checkEdit(control: ControlInfo) =
+proc checkControl(control: ControlInfo; expectedClass: string) =
   var processId: DWORD
   let threadId = GetWindowThreadProcessId(control.handle, addr processId)
   if threadId == 0 or threadId != control.threadId or processId != control.processId or
@@ -67,16 +69,24 @@ proc checkEdit(control: ControlInfo) =
       GetDlgCtrlID(control.handle) != control.id or
       readClassName(control.handle) != control.className:
     raise newException(ValueError, "Classic control snapshot no longer matches its window")
-  # A same-process send can share the caller's buffer with a window procedure
-  # that is still executing after timeout. Use only cross-process system messages.
+  # Keep bounded sends cross-process. Edit messages can also carry caller
+  # buffers that a same-process window procedure could access after timeout.
   if processId == GetCurrentProcessId() or threadId == GetCurrentThreadId() or
-      cmpIgnoreCase(control.className, "Edit") != 0 or IsWindowUnicode(control.handle) == 0:
-    raise newException(ValueError, "Expected a Unicode Edit control in another process")
+      cmpIgnoreCase(control.className, expectedClass) != 0:
+    raise newException(ValueError, "Expected a standard " & expectedClass &
+      " control in another process")
+
+proc controlStyle(control: ControlInfo): LONG_PTR =
   SetLastError(0)
-  let style = GetWindowLongPtrW(control.handle, GWL_STYLE)
-  if style == 0 and osLastError().int != 0:
+  result = GetWindowLongPtrW(control.handle, GWL_STYLE)
+  if result == 0 and osLastError().int != 0:
     raiseOSError(osLastError(), "GetWindowLongPtrW(control style)")
-  if (style and ES_PASSWORD) != 0:
+
+proc checkEdit(control: ControlInfo) =
+  checkControl(control, "Edit")
+  if IsWindowUnicode(control.handle) == 0:
+    raise newException(ValueError, "Expected a Unicode Edit control in another process")
+  if (controlStyle(control) and ES_PASSWORD) != 0:
     raise newException(ValueError, "Password control text is unavailable")
 
 proc timeoutMilliseconds(timeout: Duration): UINT =
@@ -87,8 +97,8 @@ proc timeoutMilliseconds(timeout: Duration): UINT =
     inc milliseconds
   UINT(milliseconds)
 
-proc sendEdit(control: ControlInfo; message: UINT; wParam: WPARAM;
-              lParam: LPARAM; milliseconds: UINT): DWORD_PTR =
+proc sendControlMessage(control: ControlInfo; message: UINT; wParam: WPARAM;
+                        lParam: LPARAM; milliseconds: UINT): DWORD_PTR =
   SetLastError(0)
   if SendMessageTimeoutW(control.handle, message, wParam, lParam,
       UINT(SMTO_BLOCK or SMTO_ABORTIFHUNG or SMTO_ERRORONEXIT),
@@ -108,11 +118,11 @@ proc getControlText*(control: ControlInfo; timeout = defaultControlTimeout): str
   ## each system message; password controls are refused.
   let milliseconds = timeoutMilliseconds(timeout)
   checkEdit(control)
-  if sendEdit(control, EM_GETPASSWORDCHAR, 0, 0, milliseconds) != 0:
+  if sendControlMessage(control, EM_GETPASSWORDCHAR, 0, 0, milliseconds) != 0:
     raise newException(ValueError, "Password control text is unavailable")
   checkEdit(control)
   var buffer = newSeq[WCHAR](maxControlTextUnits + 2)
-  let copied = sendEdit(control, WM_GETTEXT, WPARAM(buffer.len),
+  let copied = sendControlMessage(control, WM_GETTEXT, WPARAM(buffer.len),
     cast[LPARAM](addr buffer[0]), milliseconds)
   if copied < 0 or copied > DWORD_PTR(maxControlTextUnits):
     raise newException(ValueError, "Control text exceeds the supported UTF-16 length")
@@ -140,9 +150,44 @@ proc setControlText*(control: ControlInfo; text: string;
   if wide.len > maxControlTextUnits:
     raise newException(ValueError, "Control text exceeds the supported UTF-16 length")
   checkEdit(control)
-  if sendEdit(control, EM_GETPASSWORDCHAR, 0, 0, milliseconds) != 0:
+  if sendControlMessage(control, EM_GETPASSWORDCHAR, 0, 0, milliseconds) != 0:
     raise newException(ValueError, "Password control text is unavailable")
   checkEdit(control)
   let buffer: LPCWSTR = wide
-  if sendEdit(control, WM_SETTEXT, 0, cast[LPARAM](buffer), milliseconds) == 0:
+  if sendControlMessage(control, WM_SETTEXT, 0, cast[LPARAM](buffer), milliseconds) == 0:
     raise newException(OSError, "Edit control rejected WM_SETTEXT")
+
+proc checkBoxIsThreeState(control: ControlInfo): bool =
+  checkControl(control, "Button")
+  case controlStyle(control) and BS_TYPEMASK
+  of BS_CHECKBOX, BS_AUTOCHECKBOX: false
+  of BS_3STATE, BS_AUTO3STATE: true
+  else: raise newException(ValueError, "Expected a standard checkbox")
+
+proc getControlCheckState*(control: ControlInfo;
+                           timeout = defaultControlTimeout): ControlCheckState =
+  ## Read the state of a standard two-state or three-state checkbox in another
+  ## process. A native response outside the supported states raises OSError.
+  let milliseconds = timeoutMilliseconds(timeout)
+  let threeState = checkBoxIsThreeState(control)
+  case sendControlMessage(control, BM_GETCHECK, 0, 0, milliseconds)
+  of BST_UNCHECKED: return controlUnchecked
+  of BST_CHECKED: return controlChecked
+  of BST_INDETERMINATE:
+    if threeState:
+      return controlIndeterminate
+  else: discard
+  raise newException(OSError, "Checkbox returned an unexpected check state")
+
+proc setControlCheckState*(control: ControlInfo; state: ControlCheckState;
+                           timeout = defaultControlTimeout) =
+  ## Request a check state through BM_SETCHECK without moving focus or sending
+  ## a click notification. Verify the resulting state when needed. The target
+  ## can change independently or process the request after a timeout.
+  let milliseconds = timeoutMilliseconds(timeout)
+  let threeState = checkBoxIsThreeState(control)
+  if state == controlIndeterminate and not threeState:
+    raise newException(ValueError, "Indeterminate state requires a three-state checkbox")
+  const nativeStates: array[ControlCheckState, WPARAM] =
+    [WPARAM(BST_UNCHECKED), WPARAM(BST_CHECKED), WPARAM(BST_INDETERMINATE)]
+  discard sendControlMessage(control, BM_SETCHECK, nativeStates[state], 0, milliseconds)

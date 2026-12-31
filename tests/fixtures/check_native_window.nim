@@ -8,6 +8,9 @@ import nimahk/windows
 
 const
   editId = 101'i32
+  buttonId = 201'i32
+  checkboxId = 202'i32
+  triStateCheckboxId = 203'i32
   fixtureClass = "NimAHK.NativeFixture"
   startupTimeout = initDuration(seconds = 5)
   shutdownTimeout = initDuration(seconds = 3)
@@ -28,6 +31,49 @@ proc checkEditText(window, edit: HWND; pid: int) =
   doAssert getControlText(control) == text, "Fixture Edit should round-trip Unicode text"
   setControlText(control, "")
   doAssert getControlText(control) == "", "Fixture Edit should be empty after clearing"
+
+proc ownedButton(window: HWND; pid: int; id: int32): ControlInfo =
+  let button = findChildControl(window, "Button", some(id))
+  doAssert button.isSome, "Expected a fixture Button with ID " & $id
+  result = button.get
+  doAssert result.handle == GetDlgItem(window, id) and
+    windowProcess(result.handle) == DWORD(pid) and GetParent(result.handle) == window
+
+proc checkCheckboxes(window: HWND; pid: int) =
+  let twoState = ownedButton(window, pid, checkboxId)
+  let threeState = ownedButton(window, pid, triStateCheckboxId)
+  let pushButton = ownedButton(window, pid, buttonId)
+  doAssert getControlCheckState(twoState) == controlUnchecked
+  doAssert getControlCheckState(threeState) == controlUnchecked
+
+  setControlCheckState(twoState, controlChecked)
+  doAssert getControlCheckState(twoState) == controlChecked
+  var rejected = false
+  try:
+    setControlCheckState(twoState, controlIndeterminate)
+  except ValueError:
+    rejected = true
+  doAssert rejected, "Two-state checkbox must reject indeterminate state"
+  doAssert getControlCheckState(twoState) == controlChecked
+  setControlCheckState(twoState, controlUnchecked)
+  doAssert getControlCheckState(twoState) == controlUnchecked
+
+  for state in [controlChecked, controlIndeterminate, controlUnchecked]:
+    setControlCheckState(threeState, state)
+    doAssert getControlCheckState(threeState) == state
+
+  rejected = false
+  try:
+    discard getControlCheckState(pushButton)
+  except ValueError:
+    rejected = true
+  doAssert rejected, "Checkbox read must reject a push button"
+  rejected = false
+  try:
+    setControlCheckState(pushButton, controlChecked)
+  except ValueError:
+    rejected = true
+  doAssert rejected, "Checkbox write must reject a push button"
 
 proc checkMouseCoordinates(window, edit: HWND) =
   let origin: MousePoint = (0, 0)
@@ -219,6 +265,7 @@ proc checkFixture(executable: string) =
   if not child.running or windowProcess(window) != DWORD(pid):
     raise newException(IOError, "Fixture window disappeared before window control checks")
   checkEditText(window, edit, pid)
+  checkCheckboxes(window, pid)
   checkMouseCoordinates(window, edit)
   checkWindowControls(window, pid, title)
   checkWindowOpacity(window)
@@ -238,7 +285,7 @@ proc checkFixture(executable: string) =
     raise newException(IOError, "Fixture did not exit after WM_CLOSE")
   if status != 0:
     raise newException(IOError, "Fixture exited with status " & $status)
-  echo "Verified fixture discovery, Unicode edit text, coordinates, window controls, opacity, move and resize, and WM_CLOSE shutdown"
+  echo "Verified fixture discovery, Unicode edit text, checkbox states, coordinates, window controls, opacity, move and resize, and WM_CLOSE shutdown"
 
 when isMainModule:
   if paramCount() != 1:

@@ -2,6 +2,7 @@
 ## The title is "NimAHK native fixture <pid>" and the edit control ID is 101.
 ## The read-only and password edit control IDs are 102 and 103.
 ## Clicking the button (ID 201) writes "fixture button invoked" to that edit.
+## The two-state and three-state checkbox IDs are 202 and 203.
 ## The client image has a four-color marker at (224, 52), sized 16 by 8.
 ## Post WM_CLOSE to the verified window for a normal exit. The fixture
 ## otherwise exits with status 2 after its 60-second lifetime.
@@ -14,6 +15,8 @@ const
   readOnlyEditId = 102'i32
   passwordEditId = 103'i32
   buttonId = 201'i32
+  checkboxId = 202'i32
+  triStateCheckboxId = 203'i32
   lifetimeTimer = UINT_PTR(1)
   lifetimeMs = 60_000'i32
   timeoutExit = 2
@@ -110,7 +113,8 @@ proc runFixture(): int =
   if edit == 0:
     raiseOSError(osLastError(), "CreateWindowExW (edit)")
 
-  let button = CreateWindowExW(0, newWideCString("BUTTON"),
+  let buttonClass = newWideCString("BUTTON")
+  let button = CreateWindowExW(0, buttonClass,
     newWideCString("Invoke fixture button"),
     WS_CHILD or WS_VISIBLE or WS_TABSTOP or BS_PUSHBUTTON, 16, 52, 180, 28,
     window, HMENU(buttonId), instance, nil)
@@ -128,6 +132,17 @@ proc runFixture(): int =
     376, 52, 60, 28, window, HMENU(passwordEditId), instance, nil)
   if passwordEdit == 0:
     raiseOSError(osLastError(), "CreateWindowExW (password edit)")
+
+  let checkbox = CreateWindowExW(0, buttonClass, newWideCString("Two-state"),
+    WS_CHILD or WS_VISIBLE or BS_AUTOCHECKBOX, 16, 84, 140, 20,
+    window, HMENU(checkboxId), instance, nil)
+  if checkbox == 0:
+    raiseOSError(osLastError(), "CreateWindowExW (two-state checkbox)")
+  let triStateCheckbox = CreateWindowExW(0, buttonClass, newWideCString("Three-state"),
+    WS_CHILD or WS_VISIBLE or BS_AUTO3STATE, 168, 84, 140, 20,
+    window, HMENU(triStateCheckboxId), instance, nil)
+  if triStateCheckbox == 0:
+    raiseOSError(osLastError(), "CreateWindowExW (three-state checkbox)")
 
   let started = GetTickCount64()
   if SetTimer(window, lifetimeTimer, lifetimeMs, nil) == 0:
