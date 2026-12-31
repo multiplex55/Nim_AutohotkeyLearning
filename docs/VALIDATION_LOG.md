@@ -236,3 +236,29 @@ In a fresh TEMP directory, copied `examples/messages.nim` and `examples/systemin
 | Release `systeminfo.exe` | 5479 ms | 88 ms |
 
 `objdump -p` listed `KERNEL32.dll` and `msvcrt.dll` as static imports for the 324602-byte release message executable and the 259008-byte release system information executable. The message executable also exercised dynamically loaded Windows APIs. These are local deployment checks. Clean-host execution and the isolated desktop gates remain pending.
+
+## M2-F · input box, memory bitmap tests and installed fixture coverage
+
+Resumed from clean main at `89d1b57`. Targeted checks used Nim 2.4.4 and WinIM 4.0.0. The checkout's ordinary GCC defaults applied. The dialogue fixture's first compile exited 1 in 5636 ms because its new button IDs were inferred as `int` instead of `int32`. Corrected the harness IDs and reran. The initial pixel seam run passed in 6860 ms with an unused import warning, which was resolved before the final run.
+
+| Command | Exit | Elapsed |
+| --- | ---: | ---: |
+| `nim c --hints:off --path:src "--path:$winim" --nimcache:nimcache/m2f-dialogs-debug --out:nimcache/m2f-dialogs.exe tests/fixtures/check_dialogs.nim` | 0 | 8830 ms |
+| `nimcache/m2f-dialogs.exe --verify-private-dialog` | 0 | 428 ms |
+| `nim c -r --hints:off -d:nimahkPixelTestSeam --path:src "--path:$winim" --nimcache:nimcache/test_pixels_seam --out:nimcache/test_pixels_seam.exe tests/test_pixels.nim` | 0 | 7207 ms |
+| `nim c -r --path:src "--path:$winim" --nimcache:nimcache/m2f-pixels-example --out:nimcache/m2f-pixels-example.exe examples/pixels.nim` | 0 | 6276 ms |
+| `nimble install --offline -y`, with local `NIMBLE_DIR` and per-user script cache access | 0 | 3313 ms |
+
+The dialog fixture handled MessageBox Yes and Cancel, accepted synthetic Unicode and empty input-box prefill, handled Cancel and close, rejected invalid prefill, and verified owner enabled-state restoration on a private non-input desktop. The 4096-unit boundary, actual typing, focus and layout were outside this check. The two pixel tests used a 2×2 owned memory bitmap and a compile-defined test seam that prevents opening the screen DC. They verified signed coordinates, RGB decode, unavailable samples, row-major order, tolerance and invalid region rejection. The new pixel suite is wired into `nimble test`. The exact added test compiled and ran independently. A full Nimble suite rerun was outside this checkpoint.
+
+Built the following consumers in fresh TEMP directories with `nim c --hints:off -d:release --cc:gcc --parallelBuild:2 --ic:off "--path:$nimahk" "--path:$winim" "--nimcache:cache/$target" "--out:$target.exe" "$target.nim"` and installed-only dependency paths. Each compilation and run exited 0. The runs used a Windows-only PATH. An old package-directory probe lacked `dialogs.nim`, while the selected installed package supplied the new `inputBox` used by the release fixture.
+
+| Release consumer | Build | Run | Scope |
+| --- | ---: | ---: | --- |
+| `check_gui.exe` | 6821 ms | 139 ms | Hidden owned controls, typed callbacks and cleanup |
+| `check_dialogs.exe --verify-private-dialog` before changes | 9776 ms | 216 ms | Existing MessageBox Yes and Cancel |
+| `check_dialogs.exe --verify-private-dialog` after changes | 9587 ms | 386 ms | Full private dialog fixture including input box |
+| `dialogs.exe` | 9018 ms | 112 ms | Usage only |
+| `pixels.exe` | 5915 ms | 188 ms | Usage only |
+
+Live screen sampling, input-desktop focus and typing, file dialog acceptance, and clean-host deployment remain pending.

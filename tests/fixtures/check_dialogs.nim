@@ -1,4 +1,4 @@
-## Verify modal MessageBox results on a private, non-input desktop. This
+## Verify modal message and input boxes on a private, non-input desktop. This
 ## standalone fixture never switches the input desktop or sends physical input.
 
 import std/[os, strutils, sysrand]
@@ -9,11 +9,16 @@ const
   desktopPrefix = "NimAHKDialogFixture"
   readyTimeout = initDuration(seconds = 5)
   exitTimeout = 5000'i32
+  sampleText = "NimAHK fixture — 🦊"
 
-type DialogSearch = object
-  pid, thread: DWORD
-  title, ownerTitle: WideCString
-  dialog: HWND
+type
+  DialogCase = enum
+    messageYesCase, messageCancelCase, inputUnicodeCase, inputEmptyCase,
+    inputCancelCase, inputCloseCase
+  DialogSearch = object
+    pid, thread: DWORD
+    title, ownerTitle: WideCString
+    dialog, owner: HWND
 
 proc userObjectName(handle: HANDLE): string =
   var name: array[256, WCHAR]
@@ -37,10 +42,9 @@ proc requirePrivateDesktop(desktop: HDESK; expectedName: string) =
 proc ownerTitle(desktopName: string): string =
   "NimAHK dialog owner " & desktopName
 
-proc runChild(desktopName, stationName, response: string) =
+proc runChild(desktopName, stationName: string; scenario: DialogCase) =
   if not desktopName.startsWith(desktopPrefix) or
-      desktopName.len != desktopPrefix.len + 32 or
-      response notin ["yes", "cancel"]:
+      desktopName.len != desktopPrefix.len + 32:
     raise newException(ValueError, "Invalid private dialog fixture arguments")
   if userObjectName(GetProcessWindowStation()) != stationName:
     raise newException(IOError, "Unexpected dialog fixture window station")
@@ -54,11 +58,38 @@ proc runChild(desktopName, stationName, response: string) =
     raiseOSError(osLastError(), "CreateWindowExW(dialog fixture owner)")
   defer: discard DestroyWindow(owner)
 
-  let expected = if response == "yes": messageYes else: messageCancel
-  let actual = messageBox(owner, "NimAHK fixture — 🦊", desktopName,
-    messageYesNoCancel, messageInformation)
+  if scenario in {messageYesCase, messageCancelCase}:
+    let expected = if scenario == messageYesCase: messageYes else: messageCancel
+    let actual = messageBox(owner, sampleText, desktopName,
+      messageYesNoCancel, messageInformation)
+    if actual != expected:
+      raise newException(IOError, "Unexpected message box result: " & $actual)
+    return
+
+  if scenario == inputUnicodeCase:
+    for invalidText in ["Embedded\0NUL", "Multiple\nlines"]:
+      var rejected = false
+      try:
+        discard inputBox(owner, "Invalid prefill fixture", desktopName & " validation",
+          invalidText)
+      except ValueError:
+        rejected = true
+      if not rejected:
+        raise newException(IOError, "Input box accepted an invalid prefill")
+
+  let initial = if scenario == inputEmptyCase: "" else: sampleText
+  if scenario == inputCloseCase:
+    discard EnableWindow(owner, FALSE)
+  let wasEnabled = IsWindowEnabled(owner) != 0
+  let expected = if scenario in {inputUnicodeCase, inputEmptyCase}:
+    some(initial)
+  else:
+    none(string)
+  let actual = inputBox(owner, "Synthetic input fixture", desktopName, initial)
   if actual != expected:
-    raise newException(IOError, "Unexpected message box result: " & $actual)
+    raise newException(IOError, "Unexpected input box result for " & $scenario)
+  if (IsWindowEnabled(owner) != 0) != wasEnabled:
+    raise newException(IOError, "Input box did not restore the owner's enabled state")
 
 proc belongsToChild(window: HWND; search: DialogSearch): bool =
   if window == 0:
@@ -90,15 +121,16 @@ proc findDialog(window: HWND; data: LPARAM): WINBOOL {.stdcall.} =
   let owner = GetWindow(window, GW_OWNER)
   if belongsToChild(owner, search[]) and hasCaption(owner, search.ownerTitle):
     search.dialog = window
+    search.owner = owner
   1
 
-proc verifyResponse(desktop: HDESK; desktopName, stationName, response: string;
-                    buttonId: int32) =
+proc verifyResponse(desktop: HDESK; desktopName, stationName: string;
+                    scenario: DialogCase) =
   let executable = getAppFilename()
   let application = newWideCString(executable)
   let desktopPath = newWideCString(stationName & "\\" & desktopName)
   var command = quoteShellWindows(executable)
-  for arg in ["--dialog-child", desktopName, stationName, response]:
+  for arg in ["--dialog-child", desktopName, stationName, $scenario]:
     command.add(' ')
     command.add(quoteShellWindows(arg))
   var commandLine = newWideCString(command)
@@ -118,6 +150,11 @@ proc verifyResponse(desktop: HDESK; desktopName, stationName, response: string;
   let owner = newWideCString(ownerTitle(desktopName))
   var search = DialogSearch(pid: child.dwProcessId, thread: child.dwThreadId,
     title: title, ownerTitle: owner)
+  let buttonId = case scenario
+    of messageYesCase: int32(IDYES)
+    of messageCancelCase, inputCancelCase: int32(IDCANCEL)
+    of inputUnicodeCase, inputEmptyCase: int32(IDOK)
+    of inputCloseCase: 0'i32
   var button: HWND
   let ready = waitUntil(proc(): bool =
     let status = WaitForSingleObject(child.hProcess, 0)
@@ -132,8 +169,10 @@ proc verifyResponse(desktop: HDESK; desktopName, stationName, response: string;
       if error.int != 0:
         raiseOSError(error, "EnumDesktopWindows(private dialog fixture)")
       return false
-    if search.dialog == 0:
+    if search.dialog == 0 or IsWindowVisible(search.dialog) == 0:
       return false
+    if scenario == inputCloseCase:
+      return true
     button = GetDlgItem(search.dialog, buttonId)
     belongsToChild(button, search) and GetParent(button) == search.dialog
   , readyTimeout)
@@ -143,10 +182,23 @@ proc verifyResponse(desktop: HDESK; desktopName, stationName, response: string;
   requirePrivateDesktop(GetThreadDesktop(GetCurrentThreadId()), desktopName)
   if WaitForSingleObject(child.hProcess, 0) != WAIT_TIMEOUT or
       not belongsToChild(search.dialog, search) or
-      not belongsToChild(button, search) or GetParent(button) != search.dialog:
+      not hasCaption(search.dialog, search.title) or
+      not belongsToChild(search.owner, search) or
+      not hasCaption(search.owner, search.ownerTitle) or
+      GetWindow(search.dialog, GW_OWNER) != search.owner:
     raise newException(IOError, "Dialog fixture ownership changed before dismissal")
-  if PostMessageW(search.dialog, WM_COMMAND, WPARAM(buttonId), LPARAM(button)) == 0:
-    raiseOSError(osLastError(), "PostMessageW(owned dialog choice)")
+  if scenario notin {messageYesCase, messageCancelCase} and
+      IsWindowEnabled(search.owner) != 0:
+    raise newException(IOError, "Modal input box left its owner enabled")
+  if scenario == inputCloseCase:
+    if PostMessageW(search.dialog, WM_CLOSE, 0, 0) == 0:
+      raiseOSError(osLastError(), "PostMessageW(owned dialog close)")
+  else:
+    if not belongsToChild(button, search) or GetParent(button) != search.dialog or
+        GetDlgCtrlID(button) != buttonId:
+      raise newException(IOError, "Dialog fixture button changed before dismissal")
+    if PostMessageW(search.dialog, WM_COMMAND, WPARAM(buttonId), LPARAM(button)) == 0:
+      raiseOSError(osLastError(), "PostMessageW(owned dialog choice)")
   if WaitForSingleObject(child.hProcess, exitTimeout) != WAIT_OBJECT_0:
     raise newException(IOError, "Timed out waiting for private dialog child exit")
   var exitCode: DWORD
@@ -179,15 +231,16 @@ proc verifyDialogs() =
   defer: discard SetThreadDesktop(original)
   requirePrivateDesktop(GetThreadDesktop(GetCurrentThreadId()), desktopName)
 
-  verifyResponse(desktop, desktopName, stationName, "yes", IDYES)
-  verifyResponse(desktop, desktopName, stationName, "cancel", IDCANCEL)
-  echo "Verified owned MessageBox Yes and Cancel on a private non-input desktop"
+  for scenario in DialogCase:
+    verifyResponse(desktop, desktopName, stationName, scenario)
+  echo "Verified MessageBox Yes/Cancel and inputBox Unicode/empty acceptance, " &
+    "Cancel, close, prefill validation, and owner state on a private non-input desktop"
 
 when isMainModule:
   try:
     let args = commandLineParams()
     if args.len == 4 and args[0] == "--dialog-child":
-      runChild(args[1], args[2], args[3])
+      runChild(args[1], args[2], parseEnum[DialogCase](args[3]))
     elif args == @["--verify-private-dialog"]:
       verifyDialogs()
     else:

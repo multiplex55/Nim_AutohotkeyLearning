@@ -1,4 +1,4 @@
-## Synchronous Windows message boxes and single-file selection dialogs.
+## Synchronous Windows message boxes, input boxes and single-file dialogs.
 
 import std/[options, os, strutils, unicode, widestrs]
 import winim/lean
@@ -23,6 +23,9 @@ type
 const
   noDialogOwner* = DialogOwner(0)
   maxPathUnits = 32_767
+  maxInputUnits = 4096
+  inputEditId = 101'i32
+  inputFailed = 3
   buttonFlags: array[MessageButtons, UINT] =
     [UINT(MB_OK), UINT(MB_OKCANCEL), UINT(MB_YESNO), UINT(MB_YESNOCANCEL),
      UINT(MB_RETRYCANCEL)]
@@ -56,6 +59,149 @@ proc messageBox*(owner: DialogOwner; text, title: string;
   of IDRETRY: return messageRetry
   of 0: raiseOSError(osLastError(), "MessageBoxW")
   else: raise newException(DialogError, "MessageBoxW returned an unexpected choice")
+
+type InputBoxState = object
+  initialText: LPCWSTR
+  # An extra unit beyond the permitted length detects oversized native writes.
+  text: array[maxInputUnits + 2, WCHAR]
+  length: int32
+  error: DWORD
+
+proc appendWide(words: var seq[uint16]; value: WideCString) =
+  for index in 0 ..< value.len:
+    words.add(uint16(value[index]))
+  words.add(0)
+
+proc appendDword(words: var seq[uint16]; value: uint32) =
+  words.add(uint16(value and 0xffff))
+  words.add(uint16(value shr 16))
+
+proc appendControl(words: var seq[uint16]; style: int32;
+                   x, y, width, height, id, classAtom: uint16; caption: WideCString) =
+  # Each DLGITEMTEMPLATE starts on a DWORD boundary.
+  if (words.len and 1) != 0:
+    words.add(0)
+  words.appendDword(cast[uint32](WS_CHILD or WS_VISIBLE or style))
+  words.appendDword(0) # Extended style.
+  words.add([x, y, width, height, id, 0xffff'u16, classAtom])
+  words.appendWide(caption)
+  words.add(0) # No control creation data.
+
+proc inputBoxTemplate(text, title: string): seq[uint32] =
+  let wideText = newWideCString(text)
+  let wideTitle = newWideCString(title)
+  let font = newWideCString("Segoe UI")
+  let empty = newWideCString("")
+  let ok = newWideCString("OK")
+  let cancel = newWideCString("Cancel")
+  var words: seq[uint16]
+  words.appendDword(cast[uint32](WS_POPUP or WS_CAPTION or WS_SYSMENU or
+                              DS_MODALFRAME or DS_CENTER or DS_SETFONT))
+  words.appendDword(0) # Extended style.
+  words.add([4'u16, 0, 0, 260, 98, 0, 0]) # Count, bounds, no menu, default class.
+  words.appendWide(wideTitle)
+  words.add(9'u16) # Point size for DS_SETFONT.
+  words.appendWide(font)
+  words.appendControl(SS_NOPREFIX, 8, 8, 244, 37, 100, 0x82, wideText)
+  words.appendControl(WS_BORDER or WS_TABSTOP or ES_AUTOHSCROLL,
+                      8, 48, 244, 14, uint16(inputEditId), 0x81, empty)
+  words.appendControl(WS_TABSTOP or BS_DEFPUSHBUTTON, 142, 74, 52, 14, IDOK, 0x80, ok)
+  words.appendControl(WS_TABSTOP or BS_PUSHBUTTON, 200, 74, 52, 14, IDCANCEL, 0x80, cancel)
+  # Store the packed words in explicitly DWORD-aligned storage for Windows.
+  result = newSeq[uint32]((words.len + 1) div 2)
+  copyMem(addr result[0], addr words[0], words.len * sizeof(uint16))
+
+proc inputBoxProc(dialog: HWND; message: UINT; wParam: WPARAM;
+                  lParam: LPARAM): INT_PTR {.stdcall.} =
+  case message
+  of WM_INITDIALOG:
+    let state = cast[ptr InputBoxState](lParam)
+    SetLastError(0)
+    if SetWindowLongPtrW(dialog, int32(DWLP_USER), LONG_PTR(lParam)) == 0 and
+        GetLastError() != 0:
+      state.error = GetLastError()
+      discard EndDialog(dialog, inputFailed)
+      return 1
+    let edit = GetDlgItem(dialog, inputEditId)
+    discard SendMessageW(edit, EM_SETLIMITTEXT, WPARAM(maxInputUnits), 0)
+    SetLastError(0)
+    if SetWindowTextW(edit, state.initialText) == 0:
+      state.error = GetLastError()
+      discard EndDialog(dialog, inputFailed)
+    return 1 # Let Windows set focus to the first tab stop.
+  of WM_COMMAND:
+    case LOWORD(DWORD(wParam and WPARAM(0xffff)))
+    of IDOK:
+      let state = cast[ptr InputBoxState](GetWindowLongPtrW(dialog, int32(DWLP_USER)))
+      if state == nil:
+        discard EndDialog(dialog, inputFailed)
+        return 1
+      let edit = GetDlgItem(dialog, inputEditId)
+      SetLastError(0)
+      state.length = GetWindowTextW(edit, addr state.text[0], int32(state.text.len))
+      if state.length == 0 and GetLastError() != 0:
+        state.error = GetLastError()
+        discard EndDialog(dialog, inputFailed)
+      else:
+        discard EndDialog(dialog, IDOK)
+      return 1
+    of IDCANCEL:
+      discard EndDialog(dialog, IDCANCEL)
+      return 1
+    else: discard
+  of WM_CLOSE:
+    discard EndDialog(dialog, IDCANCEL)
+    return 1
+  else: discard
+  return 0
+
+proc raiseInputError(operation: string; code: DWORD) =
+  var error = newException(DialogError, operation &
+    (if code == 0: " failed without a Windows error code"
+     else: " failed with Windows error " & $code))
+  error.errorCode = cast[int32](code)
+  raise error
+
+proc inputBox*(owner: DialogOwner; text, title: string;
+               initialText = ""): Option[string] =
+  ## Show a modal single-line input box. A nonzero owner must belong to the
+  ## calling thread. Text is limited to 4096 UTF-16 code units. Cancel or close
+  ## returns none. Accepting an empty edit returns some(""). Native failures
+  ## and invalid UTF-16 returned by the control raise DialogError.
+  validateOwner(owner)
+  validateText(text, "Input box prompt")
+  validateText(title, "Input box title")
+  validateText(initialText, "Input box initial text")
+  let initial = newWideCString(initialText)
+  if '\r' in initialText or '\n' in initialText or initial.len > maxInputUnits:
+    raise newException(ValueError, "Input box initial text must be one line within 4096 UTF-16 units")
+
+  var dialogTemplate = inputBoxTemplate(text, title)
+  var state = InputBoxState(initialText: initial)
+  SetLastError(0)
+  let answer = DialogBoxIndirectParamW(0, cast[LPCDLGTEMPLATEW](addr dialogTemplate[0]),
+    owner, inputBoxProc, cast[LPARAM](addr state))
+  case answer
+  of IDCANCEL: return none(string)
+  of inputFailed: raiseInputError("Input box control", state.error)
+  of 0, -1: raiseInputError("DialogBoxIndirectParamW", GetLastError())
+  of IDOK: discard
+  else: raise newException(DialogError, "Input box returned an unexpected result")
+
+  if state.length > maxInputUnits:
+    raise newException(DialogError, "Input box result exceeds 4096 UTF-16 units")
+  if state.length == 0:
+    return some("")
+  let wideText = cast[LPCWCH](addr state.text[0])
+  let size = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wideText,
+                                 state.length, nil, 0, nil, nil)
+  if size == 0:
+    raiseInputError("WideCharToMultiByte(input box)", GetLastError())
+  var value = newString(size)
+  if WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wideText, state.length,
+                         cast[LPSTR](addr value[0]), size, nil, nil) != size:
+    raiseInputError("WideCharToMultiByte(input box)", GetLastError())
+  return some(value)
 
 proc checkResult(status: HRESULT; operation: string) =
   if status < 0:

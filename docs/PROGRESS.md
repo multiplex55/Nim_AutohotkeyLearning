@@ -75,3 +75,7 @@ Resumed from M2-D after persisting the [compilation policy](../AGENTS.md#compila
 ## M2-E · scalar window messages and deployment walkthrough
 
 Added selective application-defined scalar sends and posts for cooperating Windows processes. The example passed assertions against a hidden message-only child from the checkout and again as a standalone release executable built with installed imports. The README's external system information consumer workflow passed for debug and release. See the capability register and validation log for the evidence and limits. The isolated desktop and clean-host gates remain pending. Continue independent work on Phase D gaps and the Phase F acceptance audit while isolation is unavailable.
+
+## M2-F · native input box, pixel tests and troubleshooting
+
+Added a Unicode modal input box. The private non-input fixture verified native result handling and owner restoration. The pixel suite exercises real GDI reads on an owned memory bitmap and is wired into the default test task. Added a pixel example and troubleshooting for focus, clipboard contention, integrity, keyboard layouts, DPI and UI Automation. External installed release consumers established local dialog and GUI behavior and pixel example startup. Pending checks include live screen sampling, interactive input and focus, Shell-dependent dialogs and tray, Office Automation, and clean-host deployment. Continue independent Phase C and D gaps and the remaining Phase F acceptance work while an approved isolated Windows session is unavailable.

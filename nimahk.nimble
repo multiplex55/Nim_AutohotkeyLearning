@@ -30,6 +30,8 @@ task test, "Run non-injecting tests on Windows":
       " --out:nimcache/test_" & name & ".exe tests/test_" & name & ".nim"
   exec "nim c -r -d:nimahkKeyboardTestSeam --path:src --nimcache:nimcache/test_keyboard_seam" &
     " --out:nimcache/test_keyboard_seam.exe tests/test_keyboard.nim"
+  exec "nim c -r -d:nimahkPixelTestSeam --path:src --nimcache:nimcache/test_pixels_seam" &
+    " --out:nimcache/test_pixels_seam.exe tests/test_pixels.nim"
 
 task runner, "Build the existing TOML runner":
   exec "nim c --nimcache:nimcache/runner_gcc_debug --out:nimcache/main.exe src/main.nim"
