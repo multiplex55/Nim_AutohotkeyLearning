@@ -91,3 +91,11 @@ Added bounded named chord parsing and sending, with left/right modifiers and nam
 ## M2-I · bounded screen regions and packet-generation measurements
 
 Added explicit single-monitor region capture with signed screen coordinates. The GDI transfer and image search passed against an owned memory bitmap, and the shared window-capture path passed its installed release fixture. The existing twelve-module offline task passed as a set, and the new image seam test passed separately. Recorded simulated keyboard packet-generation benchmarks. Live screen and DPI validation, global hotstring input and replacement, and the existing isolated Windows and clean-host checks remain open.
+
+## M2-J · acceptance preparation
+
+The clipboard fixture now verifies attachment to its private non-input desktop and has an opt-in benchmark for synthetic reads, writes and sequence-guarded transforms. Both modes require a new private window station, which this host previously denied. Native clipboard validation and timings need an approved Windows session that permits the fixture to create its own station.
+
+The historical wNim inspector linked in release mode using the previously adapted disposable dependency copy. The installed wNim package still has the compiler incompatibility, and the inspector was not launched because startup queries the desktop UI Automation tree.
+
+Global hotstring replacement remains open. The existing application-fed matcher works on committed text. A low-level keyboard hook sees events before application dispatch, and synthetic input targets foreground state that may change after validation. An explicit cooperating-client route can apply an expansion on the document owner thread. Third-party application integration needs separate approval for a supported text-service approach, including registration, compatibility and verification in an isolated input session. [Windows low-level hook behavior](https://learn.microsoft.com/en-us/windows/win32/winmsg/lowlevelkeyboardproc)

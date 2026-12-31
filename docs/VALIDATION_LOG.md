@@ -318,3 +318,21 @@ The release keyboard benchmark used a counting sender to verify packet call tota
 | Unicode text packets | 8 | 217 | 218 | 251 |
 
 `nimble install --offline -y` exited 0 in 3208 ms with local package storage and per-user script cache access. In a fresh TEMP directory, built `check_window_images.nim` and `images.nim` with `nim c --hints:off -d:release --cc:gcc --parallelBuild:2 --ic:off "--path:$package" "--path:$winim"` with installed-only imports and separate cache and output paths. The owned-window regression built in 7075 ms and passed in 135 ms, checking all four RGB markers and the template match. The example built in 6478 ms and repeated its synthetic match in 108 ms. Each exited 0 with a Windows-only PATH at runtime. Live screen acquisition, mixed-DPI behavior and clean-host deployment remain unverified.
+
+## M2-J · clipboard benchmark and legacy inspector build
+
+Resumed from clean main at `08d42e8`. Reused the ignored wNim 1.0.0 compatibility copy. The one-line adjustment in `wnim/private/wResizer.nim` changes `self.mObjects = initHashSet[wResizable]()` to `sets.init(self.mObjects)`. The installed version was untouched.
+
+```powershell
+$compat = (Resolve-Path nimcache/wnim-compat-a214e8ee-aa10-435e-80e6-100333ac0cbc).Path
+$deps = @(Get-ChildItem nimcache/packages/pkgs2 -Directory |
+  Where-Object Name -match '^(winim-4\.0\.0|parsetoml-0\.7\.2|npeg-1\.3\.0|memlib-1\.3\.0)-' |
+  ForEach-Object { "--path:$($_.FullName)" })
+nim c -d:release --hints:off --path:src "--path:$compat" @deps --nimcache:nimcache/m2j-legacy-wnim-release --out:nimcache/m2j-legacy-wnim-release.exe src/features/uia/uia_inspector.nim
+```
+
+The inspector release build exited 0 in 66390 ms under Nim 2.4.4 and GCC 11.1.0. Startup queries the desktop UI Automation tree and then opens the inspector, so the executable was left unrun. Stock wNim compatibility and interactive behavior remain open.
+
+`nim c --hints:off -d:release --path:src "--path:$winim" --nimcache:nimcache/m2j-clipboard-fixture --out:nimcache/m2j-clipboard-fixture.exe tests/fixtures/check_clipboard.nim`, with WinIM 4.0.0, exited 0 in 6798 ms. On a host approved for private station testing, the no-argument path runs assertions. The `--benchmark-private-clipboard` path measures synthetic read, write and conditional transform batches with three warmups and eleven samples of 256 operations. Both paths require a newly created private station and verified non-input desktop attachment. Neither ran here because the previous private station attempts were denied and the host conditions had not changed. No native clipboard measurements are available.
+
+`objdump -p` succeeded for both executables and listed `KERNEL32.dll` and `msvcrt.dll` as static imports. The inspector was 1565635 bytes and the clipboard fixture was 343740 bytes. WinIM also loads Windows APIs dynamically, so the import table alone does not prove runtime or clean-host acceptance.

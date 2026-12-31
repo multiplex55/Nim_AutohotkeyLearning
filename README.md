@@ -55,7 +55,7 @@ The system information example ran locally with a Windows-only PATH. Clean-host 
 
 ## Legacy runner and tools
 
-Build the existing TOML runner with `nimble runner`. Review your TOML actions before launching `nimcache/main.exe path/to/config.toml`. Some configurations send input or terminate processes. Use a disposable session for the UIA demo. The separate historical wNim inspector needs wNim and has a known compiler compatibility issue.
+Build the existing TOML runner with `nimble runner`. Review your TOML actions before launching `nimcache/main.exe path/to/config.toml`. Some configurations send input or terminate processes. Use a disposable session for the UIA demo. The historical wNim inspector requires an adapted wNim 1.0.0 copy to build on the tested Nim toolchain. [Compatibility and release build record](docs/VALIDATION_LOG.md#m2-j--clipboard-benchmark-and-legacy-inspector-build)
 
 ### Legacy hotkey examples (configuration dependent)
 - `ESC`: Exit
