@@ -111,3 +111,7 @@ Prepared the installed release fixture for exact Unicode input to its owned Edit
 ## M2-M · classic checkbox states and report inbox example
 
 Added bounded read and write operations for two-state and three-state classic checkboxes. The owned Windows fixture passed checkbox transitions, invalid state and target rejection, and the existing Unicode Edit checks from source and installed release imports. The existing UIA and image consumers passed against the updated fixture. Added and verified a report inbox example that waits for a producer's Unicode rename and rejects stale files. Interactive Windows and clean-host acceptance remain pending.
+
+## M2-N · OS hotkey and remap acceptance preflight
+
+Added an operator-triggered mode to the existing guarded input fixture. The installed release executable built, and both modes rejected the three system desktop names locally. No hotkey was registered and no remapper was installed by these preflights. The full offline non-injecting task passed 13 modules and 60 assertions. The open gates index records which requirements need implementation, an approved isolated host, or a clean deployment target.

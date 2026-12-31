@@ -4,14 +4,22 @@
 
 import std/[os, strutils]
 import winim/lean
-import nimahk/[keyboard, mouse, waits]
+import nimahk/[hotkeys, keyboard, mouse, remap, waits]
 
 const
   sample = "NimAHK fixture \u03A9 \u{1F98A}"
   hitPoint: MousePoint = (90, 72)
   deadline = initDuration(seconds = 2)
+  gestureDeadline = initDuration(seconds = 20)
+  remapSource = VK_F9
+  remapDestination = VK_F10
+  hotkey = VK_F11
+
+type RemapObservation = enum
+  remapIdle, remapWaiting, remapPressed, remapReleased, remapUnexpected
 
 var mousePressed, mouseReleased: bool
+var remapObservation: RemapObservation
 
 proc fixtureProc(window: HWND; message: UINT; wParam: WPARAM;
                  lParam: LPARAM): LRESULT {.stdcall.} =
@@ -21,6 +29,22 @@ proc fixtureProc(window: HWND; message: UINT; wParam: WPARAM;
       mousePressed = true
     else:
       mouseReleased = true
+    return 0
+  if remapObservation != remapIdle and
+      message in [UINT(WM_KEYDOWN), UINT(WM_KEYUP),
+                  UINT(WM_SYSKEYDOWN), UINT(WM_SYSKEYUP)] and
+      wParam in [WPARAM(remapSource), WPARAM(remapDestination)]:
+    if wParam == WPARAM(remapDestination) and
+        cast[ULONG_PTR](GetMessageExtraInfo()) == syntheticKeyboardMarker:
+      if message == WM_KEYDOWN and remapObservation == remapWaiting:
+        remapObservation = remapPressed
+      elif message == WM_KEYUP and remapObservation == remapPressed:
+        remapObservation = remapReleased
+      else:
+        remapObservation = remapUnexpected
+    else:
+      # A source key leaked through, or the destination was not ours.
+      remapObservation = remapUnexpected
     return 0
   DefWindowProcW(window, message, wParam, lParam)
 
@@ -45,10 +69,10 @@ proc requireForeground(expectedDesktop: string; window: HWND) =
   if IsWindow(window) == 0 or GetForegroundWindow() != window:
     raise newException(IOError, "The owned fixture window is not foreground")
 
-proc pump() =
+proc pump(window: HWND = 0) =
   var message: MSG
   for _ in 0 ..< 32:
-    if PeekMessageW(addr message, 0, 0, 0, PM_REMOVE) == 0:
+    if PeekMessageW(addr message, window, 0, 0, PM_REMOVE) == 0:
       break
     if message.message == WM_QUIT:
       raise newException(IOError, "Fixture window closed")
@@ -66,7 +90,8 @@ proc textOf(edit: HWND): string =
 proc screenHit(window: HWND; point: MousePoint): bool =
   WindowFromPoint(POINT(x: int32(point.x), y: int32(point.y))) == window
 
-proc verifyInput(desktopName: string) =
+proc withFixtureWindow(desktopName: string;
+                       verify: proc(desktopName: string; window: HWND)) =
   if desktopName.len == 0 or desktopName.toLowerAscii() in
       ["default", "winlogon", "disconnect"]:
     raise newException(ValueError, "Use an approved, separately named input desktop")
@@ -90,9 +115,12 @@ proc verifyInput(desktopName: string) =
   defer:
     if IsWindow(window) != 0:
       discard DestroyWindow(window)
+  verify(desktopName, window)
+
+proc verifyInput(desktopName: string; window: HWND) =
   let edit = CreateWindowExW(WS_EX_CLIENTEDGE, newWideCString("EDIT"), nil,
     WS_CHILD or WS_VISIBLE or ES_AUTOHSCROLL, 16, 16, 280, 25,
-    window, 0, instance, nil)
+    window, 0, GetModuleHandleW(nil), nil)
   if edit == 0:
     raiseOSError(osLastError(), "CreateWindowExW(input fixture Edit)")
 
@@ -144,12 +172,76 @@ proc verifyInput(desktopName: string) =
     raise newException(IOError, "Marked mouse click did not reach the fixture client")
   echo "Verified Unicode keyboard delivery and a marked mouse click on owned controls"
 
+proc keysAreReleased(): bool =
+  for key in [VK_CONTROL, VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN,
+              hotkey, remapSource, remapDestination]:
+    if GetAsyncKeyState(int32(key)) < 0:
+      return false
+  true
+
+proc verifyHooks(desktopName: string; window: HWND) =
+  discard ShowWindow(window, SW_SHOW)
+  discard SetForegroundWindow(window)
+  discard SetFocus(window)
+  pump(window)
+  requireForeground(desktopName, window)
+  if GetFocus() != window or not keysAreReleased():
+    raise newException(IOError, "Focus the fixture and release the test keys")
+
+  block:
+    let runtime = newHotkeyRuntime()
+    defer: runtime.close()
+    var observed = false
+    discard runtime.registerHotkey({hotkeyControl, hotkeyAlt, hotkeyShift},
+      hotkey, proc() = observed = true)
+    echo "Press and release Ctrl+Alt+Shift+F11 once within 20 seconds."
+    flushFile(stdout)
+    if not waitUntil(proc(): bool =
+      requireForeground(desktopName, window)
+      # Leave the runtime's private WM_HOTKEY messages to pollHotkeys.
+      pump(window)
+      requireForeground(desktopName, window)
+      discard runtime.pollHotkeys()
+      observed and keysAreReleased()
+    , gestureDeadline):
+      raise newException(IOError, "Hotkey did not dispatch and release before the deadline")
+
+  requireForeground(desktopName, window)
+  if GetFocus() != window or not keysAreReleased():
+    raise newException(IOError, "Focus the fixture and release the test keys")
+  remapObservation = remapWaiting
+  defer: remapObservation = remapIdle
+  let remapper = startRemapper([(source: int(remapSource), destination: int(remapDestination))])
+  defer: remapper.close()
+  echo "Tap and release F9 once within 20 seconds. Leave F10 untouched."
+  flushFile(stdout)
+  if not waitUntil(proc(): bool =
+    requireForeground(desktopName, window)
+    pump(window)
+    requireForeground(desktopName, window)
+    if GetFocus() != window:
+      raise newException(IOError, "Keyboard focus left the fixture")
+    remapper.checkRemapError()
+    if remapObservation == remapUnexpected:
+      raise newException(IOError, "Observed a leaked source or unexpected destination event")
+    remapObservation == remapReleased and keysAreReleased()
+  , gestureDeadline):
+    raise newException(IOError, "Marked destination press and release did not reach the fixture")
+  remapper.close()
+  pump(window)
+  requireForeground(desktopName, window)
+  if remapObservation != remapReleased:
+    raise newException(IOError, "A source or extra destination event was queued")
+  echo "Verified OS hotkey dispatch and marked F9 to F10 remap delivery"
+
 when isMainModule:
   let args = commandLineParams()
-  if args.len == 2 and args[0] == "--verify-isolated-input":
-    try:
-      verifyInput(args[1])
-    except CatchableError as error:
-      quit(error.msg, 1)
-  else:
-    echo "Usage: check_input_delivery --verify-isolated-input <exact isolated desktop name>"
+  try:
+    if args.len == 2 and args[0] == "--verify-isolated-input":
+      withFixtureWindow(args[1], verifyInput)
+    elif args.len == 2 and args[0] == "--verify-isolated-hooks":
+      withFixtureWindow(args[1], verifyHooks)
+    else:
+      echo "Usage: check_input_delivery --verify-isolated-input|--verify-isolated-hooks <exact isolated desktop name>"
+  except CatchableError as error:
+    quit(error.msg, 1)
