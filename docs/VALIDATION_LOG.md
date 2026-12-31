@@ -277,3 +277,20 @@ After tightening the Value write success check to require `S_OK`, `nimble instal
 | `check_window_images.exe <native-fixture.exe>` | 7107 ms | 131 ms | Owned client capture, four marker pixels and template matching |
 
 The first external classic-control regression built in 8323 ms and exited 1 in 147 ms. It used the newly assigned read-only control ID as its missing ID. The rerun used an unused ID and preserved the missing-target assertion. The campaign used synthetic data and generated no desktop input. Actual interactive input and focus, inspector interactions, live screen sampling, and clean-host deployment remain pending.
+
+## M2-H · named keyboard chords and structured logging
+
+Resumed from clean main at `c64f1dd`. Targeted commands used Nim 2.4.4, GCC 11.1.0 and WinIM 4.0.0. All commands in the table exited 0.
+
+| Command | Elapsed |
+| --- | ---: |
+| `nim c -r --hints:off -d:nimahkKeyboardTestSeam --path:src "--path:$winim" --nimcache:nimcache/test_keyboard_seam --out:nimcache/test_keyboard_seam.exe tests/test_keyboard.nim` | 9299 ms |
+| `nim c --hints:off --path:src "--path:$winim" --nimcache:nimcache/m2h-keyboard-example --out:nimcache/m2h-keyboard-example.exe examples/keyboard.nim` | 5823 ms |
+| `nimcache/m2h-keyboard-example.exe --parse-chord Ctrl+Alt+NumpadEnter` | 144 ms |
+| `nimble install --offline -y`, with local `NIMBLE_DIR` and per-user script cache access | 1873 ms |
+
+The 22 keyboard tests used simulated input, state and timing. The four new cases assert named modifier order, extended keypad Enter, keypad and right modifiers, invalid-notation rejection without events, and literal plus delivery as Unicode packets.
+
+In separate fresh TEMP directories, compiled `examples/logging.nim` and `examples/keyboard.nim` with `nim c --hints:off -d:release --cc:gcc --parallelBuild:2 --ic:off "--path:$package" --nimcache:cache` and the appropriate `--out` and source file. The keyboard build also used `"--path:$winim"`. Only installed dependency paths were supplied. Each executable ran with a Windows-only PATH. The logging example used the M2-G install, built in 6134 ms and ran in 108 ms. PowerShell asserted exactly one JSON record, timestamp presence, level, message and both synthetic field values. The keyboard example used the updated install, built in 6460 ms and ran `--parse-chord Ctrl+Alt+NumpadEnter` in 103 ms, reporting three keys. All builds and runs exited 0.
+
+The named sender's actual input delivery and keypad identity remain pending on an isolated input desktop. Clean-host deployment remains pending.

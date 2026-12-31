@@ -1,6 +1,6 @@
 ## Windows keyboard input for the current foreground target.
 
-import std/[os, times]
+import std/[os, strutils, times]
 import winim/lean
 
 export times.Duration, times.initDuration
@@ -42,6 +42,77 @@ proc virtualKey*(code: int; extended = false): VirtualKey =
   result.extended = extended or code in [VK_RCONTROL, VK_RMENU, VK_LWIN,
     VK_RWIN, VK_APPS, VK_PRIOR, VK_NEXT, VK_END, VK_HOME, VK_LEFT, VK_UP,
     VK_RIGHT, VK_DOWN, VK_INSERT, VK_DELETE, VK_DIVIDE, VK_NUMLOCK, VK_SNAPSHOT]
+
+type ModifierFamily = enum
+  modifierControl, modifierAlt, modifierShift, modifierWin
+
+proc chordModifier(name: string): tuple[family: ModifierFamily, key: VirtualKey] =
+  case name
+  of "CTRL", "LCTRL": (modifierControl, leftControl)
+  of "RCTRL": (modifierControl, rightControl)
+  of "ALT", "LALT": (modifierAlt, leftAlt)
+  of "RALT": (modifierAlt, rightAlt)
+  of "SHIFT", "LSHIFT": (modifierShift, leftShift)
+  of "RSHIFT": (modifierShift, rightShift)
+  of "WIN", "LWIN": (modifierWin, virtualKey(VK_LWIN))
+  of "RWIN": (modifierWin, virtualKey(VK_RWIN))
+  else:
+    raise newException(ValueError, "Expected a modifier before the final chord key")
+
+proc chordKey(name: string): VirtualKey =
+  if name.len == 1 and name[0] in {'A'..'Z', '0'..'9'}:
+    return virtualKey(ord(name[0]))
+  if name.len in 2..3 and name[0] == 'F' and name[1] in {'1'..'9'} and
+      name[1..^1].allCharsInSet(Digits):
+    let number = parseInt(name[1..^1])
+    if number <= 24:
+      return virtualKey(VK_F1 + number - 1)
+  if name.len == 7 and name.startsWith("NUMPAD") and name[^1] in Digits:
+    return virtualKey(VK_NUMPAD0 + ord(name[^1]) - ord('0'))
+
+  case name
+  of "ENTER": virtualKey(VK_RETURN)
+  of "ESC", "ESCAPE": virtualKey(VK_ESCAPE)
+  of "SPACE": virtualKey(VK_SPACE)
+  of "TAB": virtualKey(VK_TAB)
+  of "BACKSPACE": virtualKey(VK_BACK)
+  of "LEFT": virtualKey(VK_LEFT)
+  of "RIGHT": virtualKey(VK_RIGHT)
+  of "UP": virtualKey(VK_UP)
+  of "DOWN": virtualKey(VK_DOWN)
+  of "DELETE": virtualKey(VK_DELETE)
+  of "INSERT": virtualKey(VK_INSERT)
+  of "HOME": virtualKey(VK_HOME)
+  of "END": virtualKey(VK_END)
+  of "PAGEUP": virtualKey(VK_PRIOR)
+  of "PAGEDOWN": virtualKey(VK_NEXT)
+  of "NUMPADADD": virtualKey(VK_ADD)
+  of "NUMPADSUBTRACT": virtualKey(VK_SUBTRACT)
+  of "NUMPADMULTIPLY": virtualKey(VK_MULTIPLY)
+  of "NUMPADDIVIDE": virtualKey(VK_DIVIDE)
+  of "NUMPADDECIMAL": virtualKey(VK_DECIMAL)
+  of "NUMPADENTER": virtualKey(VK_RETURN, extended = true)
+  else:
+    raise newException(ValueError, "Expected a named chord key")
+
+proc parseChord*(notation: string): seq[VirtualKey] =
+  ## Parse one key with up to four distinct modifier families, such as
+  ## "Ctrl+Shift+NumpadEnter". Names ignore ASCII case, and ASCII whitespace
+  ## around tokens is allowed. Generic modifiers use their left variants.
+  ## Invalid notation raises ValueError. Parsing does not access input state.
+  if notation.len > 128:
+    raise newException(ValueError, "Chord notation exceeds 128 bytes")
+  let tokens = notation.split('+')
+  if tokens.len > 5:
+    raise newException(ValueError, "Expected up to four modifiers and one chord key")
+  var seen: set[ModifierFamily]
+  for index in 0 ..< tokens.high:
+    let (family, key) = chordModifier(tokens[index].strip().toUpperAscii())
+    if family in seen:
+      raise newException(ValueError, "Duplicate modifier family in chord")
+    seen.incl(family)
+    result.add(key)
+  result.add(chordKey(tokens[^1].strip().toUpperAscii()))
 
 proc keyEvent(key: VirtualKey; released: bool): INPUT =
   if not isKeyboardCode(int(key.code)):
@@ -154,6 +225,11 @@ proc sendChord*(keys: openArray[VirtualKey]) =
     if insert(release) != 1:
       inc failedReleases
   raiseInputError(osCode, events.len, inserted, failedReleases)
+
+proc sendChord*(notation: string) =
+  ## Send one named chord after validating its full notation. For literal
+  ## text, call sendText.
+  sendChord(parseChord(notation))
 
 proc tapKey*(key: VirtualKey) =
   sendChord([key])

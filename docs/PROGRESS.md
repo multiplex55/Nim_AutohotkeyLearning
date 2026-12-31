@@ -83,3 +83,7 @@ Added a Unicode modal input box. The private non-input fixture verified native r
 ## M2-G · UI Automation Value and monitor work areas
 
 Added scoped Value pattern reads and writes with distinct missing, unsupported, protected and read-only results. The owned native fixture covers Unicode and empty values, blocked writes and the existing Invoke behavior. Added a read-only value example mode and a monitor work-area migration recipe. The validation log records the external consumer campaign. The isolated input, Shell, Office and clean-host gates remain pending.
+
+## M2-H · named keyboard chords and structured logging
+
+Added bounded named chord parsing and sending, with left/right modifiers and named keypad keys. All 22 keyboard seam tests passed. The keyboard example parsed a keypad chord without accessing input, and an installed release consumer repeated the parse. Added and verified a structured logger example that filters a debug message. Actual key delivery and keypad identity, isolated Windows acceptance and clean-host deployment remain pending.

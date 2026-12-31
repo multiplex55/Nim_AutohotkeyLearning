@@ -100,6 +100,43 @@ when defined(nimahkKeyboardTestSeam):
     teardown:
       configureKeyboardTest(nil)
 
+    test "named chord preserves modifier order and keypad Enter flags":
+      let trace = recordSends([6])
+      sendChord(" Ctrl + aLt + NumpadEnter ")
+      check trace.calls == @[@[
+        packet(VK_LCONTROL, 0),
+        packet(VK_LMENU, 0),
+        packet(VK_RETURN, 0, KEYEVENTF_EXTENDEDKEY),
+        packet(VK_RETURN, 0, KEYEVENTF_EXTENDEDKEY or KEYEVENTF_KEYUP),
+        packet(VK_LMENU, 0, KEYEVENTF_KEYUP),
+        packet(VK_LCONTROL, 0, KEYEVENTF_KEYUP)]]
+
+    test "parser resolves right modifiers and keypad boundaries without sending":
+      let trace = recordSends([])
+      check parseChord("RCtrl+RAlt+Numpad0") ==
+        @[rightControl, rightAlt, virtualKey(VK_NUMPAD0)]
+      check parseChord("Numpad9") == @[virtualKey(VK_NUMPAD9)]
+      check parseChord("NumpadMultiply") == @[virtualKey(VK_MULTIPLY)]
+      check parseChord("NumpadDivide") == @[virtualKey(VK_DIVIDE)]
+      check parseChord("Ctrl+F24") == @[leftControl, virtualKey(VK_F24)]
+      check trace.calls.len == 0
+
+    test "invalid named chords fail before sending":
+      let trace = recordSends([])
+      for notation in ["", "+A", "Ctrl+", "Ctrl++A", "Ctrl+Ctrl+A", "Ctrl+RCtrl+A",
+                       "A+Shift", "Ctrl+Alt", "Ctrl+A+B", "Ctrl+F0", "Ctrl+F25",
+                       "Numpad10", "Ctrl+Unknown", repeat(' ', 128) & "A"]:
+        expect ValueError:
+          sendChord(notation)
+      check trace.calls.len == 0
+
+    test "a literal plus remains a Unicode text packet":
+      let trace = recordSends([2])
+      sendText("+")
+      check trace.calls == @[@[
+        packet(0, 0x2B, KEYEVENTF_UNICODE),
+        packet(0, 0x2B, KEYEVENTF_UNICODE or KEYEVENTF_KEYUP)]]
+
     test "a held key is rejected before sending":
       let trace = recordSends([], proc(code: int32): bool = code == VK_RCONTROL)
       expect KeyboardInputError:
