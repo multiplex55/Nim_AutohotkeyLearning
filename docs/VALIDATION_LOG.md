@@ -397,3 +397,17 @@ Copied `tests/fixtures/check_file_dialogs.nim`, `tests/fixtures/check_dialogs.ni
 The new preflight verified rejection of empty, relative, drive-relative, device, Shell namespace and embedded-NUL paths for both folder APIs. A deliberate mismatched expected profile passed the guard check, exiting 1 with the expected message in 44 ms before any Shell interaction. The private MessageBox and input-box regression passed on the existing private non-input desktop.
 
 On an independently approved disposable Shell profile, run `check_file_dialogs.exe --verify-isolated-file-dialog "<exact approved profile path>"`. The fixture checks the actual token profile and input desktop, then asks the operator to check the displayed initial folder, select a synthetic Unicode file or suggested Save path, and exercise cancellation. The Save path check expects no file creation. No file picker was opened in this checkpoint, so initial location, selection and cancellation remain unverified.
+
+## M2-P · owned virtual desktop call and tray preflight
+
+Resumed from clean main at `46f0e5a`. Copied the three fixtures and shared test helper to fresh TEMP. Built with `nim c --hints:off -d:release --cc:gcc --parallelBuild:2 --ic:off --noNimblePath "--path:$package" "--path:$winim" "--nimcache:cache/$target" "--out:$target.exe" "$target.nim"`, using installed M2-O NimAHK and WinIM 4.0.0. Each build and safe run below exited 0.
+
+| Fixture and safe run | Build | Run |
+| --- | ---: | ---: |
+| `check_virtual_desktop_move.exe` usage | 7398 ms | 207 ms |
+| `check_tray_shell.exe` usage | 8905 ms | 108 ms |
+| `check_file_dialogs.exe --verify-folder-preflight` | 10157 ms | 111 ms |
+
+`check_virtual_desktop_move.exe --verify-same-desktop` exited 0 in 96 ms under the desktop account, which was needed for the Shell COM service in the earlier query checks. It rejected invalid move arguments, invoked the native move method for its own nonactivating top-level window using its just-observed desktop ID, and confirmed the ID remained unchanged. No workspace was switched. On an approved disposable Shell host with two preexisting test virtual desktops, `--verify-isolated-move` waits for an operator switch, checks distinct source and destination IDs against fixture-owned windows, then moves and restores the source. That mode was left unrun.
+
+The tray and file-dialog fixtures each refused a deliberately mismatched profile before Shell interaction, exiting 1 as expected in 49 ms and 24 ms respectively. On an independently approved disposable Shell profile use `check_tray_shell.exe --verify-isolated-tray "<exact approved profile path>"`. The live mode requests a synthetic notification, prompts for visual confirmation and checks activation, context-menu selection and cleanup through public APIs. Windows can suppress notification display. The native popup requires a selection or cancellation. No tray icon or file picker was opened in this checkpoint.

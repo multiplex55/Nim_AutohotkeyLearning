@@ -6,10 +6,7 @@
 import std/[os, strutils, tempfiles]
 import winim/lean
 import nimahk/dialogs
-
-proc GetUserProfileDirectoryW(token: HANDLE; directory: LPWSTR;
-                              size: ptr DWORD): WINBOOL {.stdcall,
-  dynlib: "userenv.dll", importc.}
+import ./disposable_shell_profile
 
 proc verifyFolderPreflight() =
   for invalid in ["", "relative-folder", r"C:drive-relative",
@@ -28,29 +25,6 @@ proc verifyFolderPreflight() =
       saveRejected = true
     doAssert saveRejected, "Malformed save folder was not rejected"
   echo "Verified malformed file dialog folders are rejected"
-
-proc requireDisposableProfile(expected: string): string =
-  if expected.len == 0:
-    raise newException(ValueError, "Supply the exact approved disposable profile path")
-  var token: HANDLE
-  if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, addr token) == 0:
-    raiseOSError(osLastError(), "OpenProcessToken(file dialog fixture)")
-  defer: discard CloseHandle(token)
-  var profile: array[32768, WCHAR]
-  var units = DWORD(profile.len)
-  if GetUserProfileDirectoryW(token, addr profile[0], addr units) == 0:
-    raiseOSError(osLastError(), "GetUserProfileDirectoryW(file dialog fixture)")
-  result = $cast[WideCString](addr profile[0])
-  if result.len == 0 or result.cmpIgnoreCase(expected) != 0:
-    raise newException(IOError, "Current process profile does not match the approved profile")
-  let desktop = GetThreadDesktop(GetCurrentThreadId())
-  var inputDesktop: WINBOOL
-  var needed: DWORD
-  if desktop == 0 or GetUserObjectInformationW(desktop, UOI_IO,
-      addr inputDesktop, DWORD(sizeof(inputDesktop)), addr needed) == 0:
-    raiseOSError(osLastError(), "GetUserObjectInformationW(file dialog input desktop)")
-  if inputDesktop == 0:
-    raise newException(IOError, "The fixture thread desktop is not receiving input")
 
 proc prompt(instruction: string) =
   echo instruction

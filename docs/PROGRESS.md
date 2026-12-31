@@ -119,3 +119,7 @@ Added an operator-triggered mode to the existing guarded input fixture. The inst
 ## M2-O · explicit file dialog folders and Shell preflight
 
 Added Open and Save APIs that accept an explicit initial filesystem folder. The existing dialog APIs preserve their folder behavior. The installed release fixture rejected malformed folders and a mismatched process profile without opening a picker. Its live mode checks the actual token profile and input desktop before asking the operator to verify initial folder, Unicode paths and cancellation using synthetic files. Actual Open and Save acceptance remains pending on an approved disposable Shell profile.
+
+## M2-P · owned virtual desktop call and tray preflight
+
+The installed release virtual-desktop fixture called the documented move API with its owned window's existing desktop ID and verified the assignment stayed the same. The manual two-desktop mode awaits an approved disposable Shell host. Added a tray fixture that shares the token-profile guard with the file-dialog fixture. Both rejected a mismatched profile before opening Shell UI. Live tray behavior, file pickers, cross-desktop movement and clean-host deployment remain pending.
