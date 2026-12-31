@@ -1,4 +1,4 @@
-## Stateful suffix matching for application-provided, committed UTF-8 text.
+## Suffix matching and edit planning for application-provided, committed UTF-8 text.
 ## The matcher does not access the keyboard or apply the proposed replacements.
 
 import std/[deques, options, tables, unicode]
@@ -17,6 +17,9 @@ type
   HotstringExpansion* = object
     trigger*, replacement*: string
     eraseRunes*: int
+  HotstringEdit* = object
+    startByte*: int ## UTF-8 byte offset from the start of the supplied prefix.
+    expectedText*, replacement*: string
   MatchNode = object
     edges: Table[int32, int]
     fallback: int
@@ -112,13 +115,52 @@ proc currentStates(matcher: HotstringMatcher): MatchStates =
   if matcher.history.len > 0: matcher.history.peekLast()
   else: default(MatchStates)
 
-proc findMatch(matcher: HotstringMatcher; ending: HotstringEnding): Option[HotstringExpansion] =
-  let states = matcher.currentStates()
+proc advanceStates(matcher: HotstringMatcher; states: var MatchStates; rune: Rune) =
+  for mode in HotstringCase:
+    states[mode] = advance(matcher.tries[mode], states[mode], matchKey(rune, mode))
+
+proc findMatch(matcher: HotstringMatcher; states: MatchStates;
+                ending: HotstringEnding): Option[HotstringExpansion] =
   var best = 0
   for mode in HotstringCase:
     best = matcher.prefer(best, matcher.tries[mode][states[mode]].best[ending])
   if best != 0:
     result = some(matcher.expansions[best])
+
+proc suffixStart(text: string; runeCount: int): int =
+  # The text has passed strict UTF-8 validation. Skip continuation bytes to
+  # find each scalar's leading byte, starting at the caret.
+  result = text.len
+  for _ in 0 ..< runeCount:
+    if result == 0:
+      break
+    dec result
+    while (ord(text[result]) and 0xC0) == 0x80:
+      dec result
+
+proc planHotstringEdit*(matcher: HotstringMatcher; committedBeforeCaret: string;
+                        ending = hotstringImmediate): Option[HotstringEdit] =
+  ## Match the supplied committed UTF-8 prefix at the caret without using or
+  ## changing the matcher's stream history. A boundary-triggered call excludes
+  ## the caller-verified delimiter. The host must revalidate the document,
+  ## caret, and exact expected text within its own edit transaction.
+  requireUtf8(committedBeforeCaret)
+  if committedBeforeCaret.len == 0 or matcher.historyLimit == 0:
+    return none(HotstringEdit)
+  # A rule cannot match more scalars than the longest configured trigger.
+  # Only scan that suffix for matches, keeping the validated prefix in place.
+  var cursor = suffixStart(committedBeforeCaret, matcher.historyLimit)
+  var states: MatchStates
+  while cursor < committedBeforeCaret.len:
+    var rune: Rune
+    fastRuneAt(committedBeforeCaret, cursor, rune, true)
+    matcher.advanceStates(states, rune)
+  let expansion = matcher.findMatch(states, ending)
+  if expansion.isSome:
+    let matched = expansion.get()
+    let start = suffixStart(committedBeforeCaret, matched.eraseRunes)
+    result = some(HotstringEdit(startByte: start,
+      expectedText: committedBeforeCaret[start .. ^1], replacement: matched.replacement))
 
 proc reset*(matcher: HotstringMatcher) =
   ## Forget recent matching state, for example after applying an expansion
@@ -134,18 +176,17 @@ proc feedText*(matcher: HotstringMatcher; text: string): Option[HotstringExpansi
     return none(HotstringExpansion)
   var states = matcher.currentStates()
   for rune in text.runes:
-    for mode in HotstringCase:
-      states[mode] = advance(matcher.tries[mode], states[mode], matchKey(rune, mode))
+    matcher.advanceStates(states, rune)
     if matcher.history.len == matcher.historyLimit:
       discard matcher.history.popFirst()
     matcher.history.addLast(states)
-  matcher.findMatch(hotstringImmediate)
+  matcher.findMatch(states, hotstringImmediate)
 
 proc feedBoundary*(matcher: HotstringMatcher): Option[HotstringExpansion] =
   ## Propose a boundary-triggered suffix and reset matching state. The caller
   ## decides which input is a boundary and whether to preserve the delimiter.
   ## eraseRunes counts only the trigger, excluding any delimiter.
-  result = matcher.findMatch(hotstringOnBoundary)
+  result = matcher.findMatch(matcher.currentStates(), hotstringOnBoundary)
   matcher.reset()
 
 proc feedBackspace*(matcher: HotstringMatcher) =

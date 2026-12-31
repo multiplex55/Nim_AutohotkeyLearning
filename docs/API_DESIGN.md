@@ -104,6 +104,8 @@ Import `nimahk/hotstrings` to match committed UTF-8 text supplied by your applic
 
 `feedText(matcher, text)` returns an optional immediate expansion at the end of the chunk. `feedBoundary(matcher)` checks boundary rules and resets the matcher. The caller identifies boundaries and decides how to handle the delimiter. `feedBackspace(matcher)` undoes one recent scalar within the bounded history, and `reset(matcher)` clears matching state. An expansion gives the trigger, replacement, and scalar count to erase. The matcher retains configured rules and recent matching states. Global text capture and applying expansions to other applications are outside this API. [Hotstring example](../examples/hotstrings.nim)
 
+`planHotstringEdit(matcher, committedBeforeCaret, ending = hotstringImmediate)` matches the supplied committed UTF-8 prefix without changing the streaming history. It returns an optional `HotstringEdit` with the zero-based byte offset of the matched suffix, the exact text observed there, and the replacement. For a boundary rule, pass the prefix before the delimiter and preserve the delimiter in the editor. Before applying the edit, verify the document revision, caret, and exact expected text in the editor's own transaction. This supports a cooperating editor. Third-party text sourcing and delivery remain separate work.
+
 ## Keyboard remapping
 
 Import `nimahk/remap`. `startRemapper(mappings)` installs one low-level Windows keyboard hook per process for one to 127 explicit source and destination virtual-key pairs. Each code can appear only once across all pairs. Generic Shift, Ctrl and Alt codes require the corresponding left or right code. Keys sharing a virtual-key code, such as the two Enter keys, are indistinguishable.

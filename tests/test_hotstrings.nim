@@ -76,3 +76,50 @@ suite "application-fed hotstrings":
     check matcher.feedText("text").isNone
     matcher.feedBackspace()
     check matcher.feedBoundary().isNone
+
+suite "committed hotstring edit planning":
+  test "uses byte offsets and preserves the spelling of a Unicode suffix":
+    let matcher = newHotstringMatcher([
+      HotstringRule(trigger: "🦊", replacement: "short"),
+      HotstringRule(trigger: "Ä🦊", replacement: "first", caseMode: hotstringIgnoreCase),
+      HotstringRule(trigger: "ä🦊", replacement: "second")
+    ])
+    let prefix = "𐐀雪:"
+    let edit = matcher.planHotstringEdit(prefix & "ä🦊").get()
+    check edit.startByte == prefix.len
+    check edit.expectedText == "ä🦊"
+    check edit.replacement == "first"
+
+  test "boundary plans use text before the delimiter and match only a suffix":
+    let matcher = newHotstringMatcher([
+      HotstringRule(trigger: "雪", replacement: "snow", ending: hotstringOnBoundary)
+    ])
+    check matcher.planHotstringEdit("前雪").isNone
+    check matcher.planHotstringEdit("前雪 ", hotstringOnBoundary).isNone
+    let edit = matcher.planHotstringEdit("前雪", hotstringOnBoundary).get()
+    check edit.startByte == "前".len
+    check edit.expectedText == "雪"
+    check edit.replacement == "snow"
+
+  test "validates the entire prefix even outside a matching suffix":
+    let matcher = newHotstringMatcher([
+      HotstringRule(trigger: "ab", replacement: "match")
+    ])
+    for invalid in ["\xFFab", "\xED\xA0\x80ab", "\xE0\x80\x80ab", "\xF4\x90\x80\x80ab"]:
+      expect ValueError:
+        discard matcher.planHotstringEdit(invalid)
+    check matcher.planHotstringEdit("").isNone
+    check matcher.planHotstringEdit("ab!").isNone
+    check newHotstringMatcher([]).planHotstringEdit("ab").isNone
+
+  test "successful and failed plans leave incremental matching state intact":
+    let matcher = newHotstringMatcher([
+      HotstringRule(trigger: "abc", replacement: "incremental"),
+      HotstringRule(trigger: "xy", replacement: "stateless")
+    ])
+    check matcher.feedText("ab").isNone
+    check matcher.planHotstringEdit("xy").get().replacement == "stateless"
+    check matcher.planHotstringEdit("c").isNone
+    expect ValueError:
+      discard matcher.planHotstringEdit("\xFFxy")
+    check matcher.feedText("c").get().replacement == "incremental"

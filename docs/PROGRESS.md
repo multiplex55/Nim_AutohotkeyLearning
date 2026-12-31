@@ -127,3 +127,7 @@ The installed release virtual-desktop fixture called the documented move API wit
 ## M2-Q · Excel acceptance preflight and native COM scalar checks
 
 Added a disposable-profile Excel fixture that uses the same scratch workbook procedure as the public example. The example validates Unicode text and a fractional number in an unsaved workbook, restores event settings and closes the workbook without saving. Installed release runs verified fixture usage, the mismatched-profile rejection, and Dictionary scalar and XML object behavior. Neither local COM registry view had an Excel Application CLSID, so Excel activation and readback remain pending on an approved disposable profile with Excel installed.
+
+## M2-R · committed hotstring edit planning
+
+Added a stateless edit planner that matches a caller-supplied committed prefix and returns the exact UTF-8 suffix and replacement. The public example verifies revision, caret and expected text before applying an edit to a synthetic document. Both public example modes passed from installed release imports. Third-party committed-text sourcing, global delivery and the other isolated acceptance gates remain open.
