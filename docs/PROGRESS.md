@@ -71,3 +71,7 @@ Added selective local named-pipe messaging, Windows system facts and environment
 User requested a pause after this checkpoint. [Pause record](stalls/20261229T220544Z.md).
 
 Resumed from M2-D after persisting the [compilation policy](../AGENTS.md#compilation-and-build-performance-policy). The system-info example ran on this host with a Windows-only PATH. Clean-host deployment and the isolated Windows acceptance gates in the pause record remain pending.
+
+## M2-E · scalar window messages and deployment walkthrough
+
+Added selective application-defined scalar sends and posts for cooperating Windows processes. The example passed assertions against a hidden message-only child from the checkout and again as a standalone release executable built with installed imports. The README's external system information consumer workflow passed for debug and release. See the capability register and validation log for the evidence and limits. The isolated desktop and clean-host gates remain pending. Continue independent work on Phase D gaps and the Phase F acceptance audit while isolation is unavailable.

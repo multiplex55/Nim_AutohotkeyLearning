@@ -25,6 +25,34 @@ The `nimahk` import provides bounded waits. Import capability modules individual
 
 The package name is provisional. See the [public API](docs/API_DESIGN.md) for contracts and examples, the [capability register](docs/CAPABILITY_REGISTER.md) for coverage, and the [validation log](docs/VALIDATION_LOG.md) for verification evidence.
 
+## Build and deploy a standalone script
+
+On the build machine, use Windows 10 or 11 x64, Nim 2.2.6 or later, Nimble, and a MinGW-w64 GCC toolchain on PATH. From the checkout, install NimAHK and its Nimble dependencies, WinIM and parsetoml, then copy the read-only system information example to a temporary directory.
+
+```powershell
+nimble install
+$consumer = New-Item -ItemType Directory -Path (Join-Path $env:TEMP "nimahk-consumer-$([guid]::NewGuid())")
+Copy-Item examples/systeminfo.nim $consumer.FullName
+Set-Location $consumer.FullName
+nimble path nimahk winim
+```
+
+Set the paths below to the installed package directories printed by Nimble. If it lists multiple copies, select the NimAHK package you just installed and a compatible WinIM release. The explicit paths let the copy build outside the checkout. Since the checkout's `nim.cfg` no longer applies, the commands pass its Windows compiler defaults directly.
+
+```powershell
+$nimahk = 'C:\path\to\installed\nimahk-package'
+$winim = 'C:\path\to\installed\winim-package'
+$buildFlags = @('--cc:gcc', '--parallelBuild:2', '--ic:off', "--path:$nimahk", "--path:$winim")
+nim c @buildFlags --nimcache:cache/debug --out:systeminfo-debug.exe systeminfo.nim
+.\systeminfo-debug.exe
+nim c @buildFlags -d:release --nimcache:cache/release --out:systeminfo.exe systeminfo.nim
+.\systeminfo.exe
+```
+
+Copy `systeminfo.exe` to a Windows 10 or 11 x64 destination and run it from PowerShell with `.\systeminfo.exe`. It should print processor architecture, logical processor count, and physical memory. A compiled script runs without Nim, Nimble, GCC, or AutoHotkey on the destination. For your own script, check its DLL imports (for example, with `objdump -p` on the build machine) and any runtime components it opens. Office Automation requires the relevant Office application registered as a COM server, and tray interaction requires a running Explorer notification area.
+
+The system information example ran locally with a Windows-only PATH. Clean-host verification is pending. [Validation log](docs/VALIDATION_LOG.md#one-shot-windows-compilation-benchmark)
+
 ## Legacy runner and tools
 
 Build the existing TOML runner with `nimble runner`. Review your TOML actions before launching `nimcache/main.exe path/to/config.toml`. Some configurations send input or terminate processes. Use a disposable session for the UIA demo. The separate historical wNim inspector needs wNim and has a known compiler compatibility issue.

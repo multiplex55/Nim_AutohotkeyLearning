@@ -33,6 +33,7 @@ The M2-D offline Nimble task passed all eleven modules. The keyboard suite used 
 | Local named-pipe messages | Built | Disposable child assertions passed | Example usage ran | Endpoint exclusivity, timeout, buffered child message and reopening passed | No desktop interaction required | External installed release fixture passed. Clean-host deployment pending |
 | Windows system information | Built | Owned child environment assertions passed | Example reported generic system capabilities | Architecture, processor and memory facts plus Unicode, absent and empty environment values passed | No desktop interaction required | External installed release fixture passed. Clean-host deployment pending |
 | Virtual desktops | Built | Owned-window query assertions passed | Example usage ran | Identity and membership queries passed under the desktop account after sandbox access was denied | Virtual desktop move pending | External installed release fixture passed. Clean-host deployment pending |
+| Scalar window messages | Type check and builds passed | Example verification assertions passed for invalid arguments, zero and full-width replies, timeout and posted delivery | `messages.exe --verify` ran | Separate child received messages through a PID-verified message-only HWND and acknowledged a post with a clean exit | No interactive action required | External installed release consumer passed with a Windows-only PATH. Clean-host deployment pending |
 
 ## Historical source inventory
 

@@ -211,3 +211,28 @@ Use `nim check --path:src "--path:$winim" "--path:$toml" tests/test_hotkey_setup
 The Windows defaults now live in `nim.cfg`. On Nim 2.4.4 with GCC 11.1.0, `nimble runner --offline` exited 0 with a sampled peak of two GCC compiler processes. It used the persistent runner cache and kept the existing `nimcache/main.exe` output. Nimble required access to its per-user NimScript cache after the sandbox denied its write. The first targeted hotkey build under the new project config refreshed its objects. The next `nim c -r` reused all 41 objects and passed the test. A separate `nim c --parallelBuild:0` build of `examples/systeminfo.nim` exited 0 with a sampled peak of six GCC compiler processes.
 
 For M2-D deployment follow-up, `objdump -p` on that system-info executable listed only `KERNEL32.dll` and `msvcrt.dll` as static imports. The example exited 0 from the Windows directory with a process-local PATH restricted to Windows directories. This verifies local startup without the toolchain on PATH. Clean-host execution remains pending.
+
+## M2-E · scalar window messages and external consumers
+
+Resumed on clean main at `788047f94bfb8325c746bb6b9ae88eb63e5401f9`, two build-performance commits after the supplied M2-D checkpoint. The configured GitHub push URL returned the same main SHA via `git ls-remote --exit-code` with network access. All 19 specialist TOML files parsed with GPT-6.2 Sol Low and default tier. The startup smoke test was reused because the configuration was unchanged.
+
+On Nim 2.4.4 x64, Nimble 0.28.1 and GCC 11.1.0, the following source checks used the existing offline WinIM 4.0.0 package path for `$winim`. All commands exited 0.
+
+| Command | Elapsed |
+| --- | ---: |
+| `nim check --path:src "--path:$winim" src/nimahk/messages.nim` | 3518 ms |
+| `nim c --path:src "--path:$winim" --nimcache:nimcache/m2e-messages-debug --out:nimcache/m2e-messages.exe examples/messages.nim` | 8479 ms |
+| `nimcache/m2e-messages.exe --verify` | 359 ms |
+| `nimble install --offline -y`, with the existing local `NIMBLE_DIR` and per-user script cache access | 2463 ms |
+
+The native example verified rejected null and broadcast targets, out-of-range IDs and invalid durations, full-width scalar and zero replies, an explicit timeout from a deliberately delayed handler, and exact posted payload delivery by child exit. It targeted only its message-only child after checking the PID, class and title. It generated no keyboard or mouse input. The same-process send guard was inspected statically.
+
+In a fresh TEMP directory, copied `examples/messages.nim` and `examples/systeminfo.nim` built with installed NimAHK and WinIM paths only. Used `nim c --cc:gcc --parallelBuild:2 --ic:off "--path:$nimahk" "--path:$winim"` with a separate `--nimcache` and `--out` for each target and `-d:release` for release. Each build and run exited 0. The runs used a process-local PATH restricted to Windows directories.
+
+| External consumer | Build | Run |
+| --- | ---: | ---: |
+| Release `messages.exe --verify` | 6824 ms | 284 ms |
+| Debug `systeminfo-debug.exe` | 5089 ms | 87 ms |
+| Release `systeminfo.exe` | 5479 ms | 88 ms |
+
+`objdump -p` listed `KERNEL32.dll` and `msvcrt.dll` as static imports for the 324602-byte release message executable and the 259008-byte release system information executable. The message executable also exercised dynamically loaded Windows APIs. These are local deployment checks. Clean-host execution and the isolated desktop gates remain pending.

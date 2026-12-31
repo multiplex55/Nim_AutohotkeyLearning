@@ -182,3 +182,11 @@ Import `nimahk/systeminfo`. `readSystemInfo()` returns process and native archit
 Import `nimahk/desktops`. `windowDesktopId(window)` and `isWindowOnCurrentDesktop(window)` use the supported Windows virtual desktop manager with a borrowed top-level HWND. Each call balances its single-threaded COM initialization. HRESULT failures, including an incompatible apartment, raise `VirtualDesktopError`.
 
 `moveWindowToDesktop(window, destination)` requires a top-level window owned by the caller's process and a known nonzero desktop ID. It requests a move without activating the destination. [Virtual desktop query example](../examples/desktops.nim)
+
+## Scalar window messages
+
+Import `nimahk/messages`. `sendWindowMessage(window, message, wParam = 0, lParam = 0, timeout = defaultMessageTimeout)` returns the receiver's signed pointer-width result, including zero. The timeout defaults to 250 milliseconds and accepts positive durations up to 60 seconds, rounded up to whole milliseconds. Use a cooperating process with a separate Windows message queue. The calling thread waits without processing incoming sent messages, and Windows ignores the timeout if the queues are shared.
+
+`postWindowMessage(window, message, wParam = 0, lParam = 0)` returns after Windows accepts the message into the target queue. Use a protocol acknowledgment if you need to confirm processing.
+
+Both calls require a live individual HWND and an agreed message ID in `0x8000..0xBFFF`. Use numeric `uint` and `int` payloads with a receiver of the same pointer width. A borrowed HWND can become stale or be recycled after validation, so keep the intended target alive. Invalid arguments raise `ValueError`. Windows failures raise `OSError`, including `WindowMessageTimeoutError` for an explicit Windows timeout. The target may process a message after a failed send, so check the outcome before retrying. Windows integrity and session restrictions apply. [Owned message example](../examples/messages.nim) · [SendMessageTimeoutW](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-sendmessagetimeoutw) · [PostMessageW](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-postmessagew)
