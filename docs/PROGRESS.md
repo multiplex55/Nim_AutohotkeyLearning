@@ -87,3 +87,7 @@ Added scoped Value pattern reads and writes with distinct missing, unsupported, 
 ## M2-H · named keyboard chords and structured logging
 
 Added bounded named chord parsing and sending, with left/right modifiers and named keypad keys. All 22 keyboard seam tests passed. The keyboard example parsed a keypad chord without accessing input, and an installed release consumer repeated the parse. Added and verified a structured logger example that filters a debug message. Actual key delivery and keypad identity, isolated Windows acceptance and clean-host deployment remain pending.
+
+## M2-I · bounded screen regions and packet-generation measurements
+
+Added explicit single-monitor region capture with signed screen coordinates. The GDI transfer and image search passed against an owned memory bitmap, and the shared window-capture path passed its installed release fixture. The existing twelve-module offline task passed as a set, and the new image seam test passed separately. Recorded simulated keyboard packet-generation benchmarks. Live screen and DPI validation, global hotstring input and replacement, and the existing isolated Windows and clean-host checks remain open.

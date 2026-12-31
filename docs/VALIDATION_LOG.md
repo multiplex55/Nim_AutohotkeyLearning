@@ -294,3 +294,27 @@ The 22 keyboard tests used simulated input, state and timing. The four new cases
 In separate fresh TEMP directories, compiled `examples/logging.nim` and `examples/keyboard.nim` with `nim c --hints:off -d:release --cc:gcc --parallelBuild:2 --ic:off "--path:$package" --nimcache:cache` and the appropriate `--out` and source file. The keyboard build also used `"--path:$winim"`. Only installed dependency paths were supplied. Each executable ran with a Windows-only PATH. The logging example used the M2-G install, built in 6134 ms and ran in 108 ms. PowerShell asserted exactly one JSON record, timestamp presence, level, message and both synthetic field values. The keyboard example used the updated install, built in 6460 ms and ran `--parse-chord Ctrl+Alt+NumpadEnter` in 103 ms, reporting three keys. All builds and runs exited 0.
 
 The named sender's actual input delivery and keypad identity remain pending on an isolated input desktop. Clean-host deployment remains pending.
+
+## M2-I · region capture and simulated packet-generation baseline
+
+Resumed from clean main at `d270966`. `nimble test --offline` ran with the existing local `NIMBLE_DIR` and per-user script cache access, exiting 0 in 90519 ms. The existing 12 modules ran 59 assertions with the keyboard and pixel seams. The full command output is in `nimcache/m2i-offline-test.log`. This task ran before adding the screen-region seam to its manifest. The exact newly added build and run were verified separately below.
+
+The checkout builds used `nim c --hints:off --path:src "--path:$winim"`, with WinIM 4.0.0. Each command exited 0.
+
+| Source and added flags | Output | Build | Run |
+| --- | --- | ---: | ---: |
+| `tests/test_screen_image.nim -d:nimahkImageTestSeam` | `nimcache/test_screen_image_seam.exe` | 6404 ms | 219 ms |
+| `examples/images.nim` | `nimcache/m2i-images-example.exe` | 5724 ms | 156 ms |
+| `benchmarks/keyboard_packets.nim -d:release -d:nimahkKeyboardTestSeam` | `nimcache/m2i-keyboard-bench.exe` | 6167 ms | 649 ms |
+
+The image fixture verifies a native GDI transfer of an owned memory bitmap, with a nonzero source offset, signed destination origin, RGB and row orientation, a composed template match, and invalid size and coordinate rejection. The capture example ran its synthetic default path. Neither used the live screen.
+
+The release keyboard benchmark used a counting sender to verify packet call totals and signatures on every batch. It used 3 warmups and 11 measured batches of 10,000 operations each. These local figures include the simulated sender's validation overhead. They do not measure `SendInput`, OS hotkey dispatch, or clipboard operations.
+
+| Operation | Packets/op | Minimum ns/op | Median ns/op | Maximum ns/op |
+| --- | ---: | ---: | ---: | ---: |
+| Typed keypad chord | 6 | 98 | 98 | 158 |
+| Named keypad chord including parsing | 6 | 994 | 1042 | 1374 |
+| Unicode text packets | 8 | 217 | 218 | 251 |
+
+`nimble install --offline -y` exited 0 in 3208 ms with local package storage and per-user script cache access. In a fresh TEMP directory, built `check_window_images.nim` and `images.nim` with `nim c --hints:off -d:release --cc:gcc --parallelBuild:2 --ic:off "--path:$package" "--path:$winim"` with installed-only imports and separate cache and output paths. The owned-window regression built in 7075 ms and passed in 135 ms, checking all four RGB markers and the template match. The example built in 6478 ms and repeated its synthetic match in 108 ms. Each exited 0 with a Windows-only PATH at runtime. Live screen acquisition, mixed-DPI behavior and clean-host deployment remain unverified.

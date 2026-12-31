@@ -1,8 +1,10 @@
-## Bounded RGB image searches and explicit Windows client-window capture.
+## Bounded RGB image searches and explicit Windows image capture.
 
 import std/[options, os]
 import winim/lean
 import ./pixels
+when not defined(nimahkImageTestSeam):
+  import ./monitors
 
 export options, pixels.PixelColor, pixels.ScreenPoint, pixels.ScreenRect
 
@@ -37,7 +39,8 @@ proc newRgbImage*(bounds: ScreenRect; colors: openArray[PixelColor]): RgbImage =
   RgbImage(bounds: bounds, colors: @colors)
 
 proc imageBounds*(image: RgbImage): ScreenRect =
-  ## The origin is in the caller's coordinate space. Captures use client origin.
+  ## The origin uses the image's coordinate space. Window captures start at
+  ## the client origin, and screen captures retain the supplied screen origin.
   image.bounds
 
 proc pixelAt*(image: RgbImage; point: ScreenPoint): PixelColor =
@@ -99,21 +102,8 @@ proc findImage*(image, templateImage: RgbImage; tolerance = 0): Option[ScreenPoi
   ## Search the whole image under the same comparison limit.
   findImage(image, templateImage, image.bounds, tolerance)
 
-proc captureWindowClient*(window: HWND): RgbImage =
-  ## Request the client pixels from an explicitly supplied, borrowed HWND.
-  ## The caller should verify the window identity before calling. PrintWindow
-  ## is synchronous and can block on the target. There is no caller-supplied
-  ## timeout. Unsupported, minimized, resized or hardware-rendered windows
-  ## can fail or return incomplete pixels. A native failure raises OSError.
-  if window == 0 or IsWindow(window) == 0:
-    raise newException(ValueError, "Expected a live window handle")
-  var rect: RECT
-  if GetClientRect(window, addr rect) == 0:
-    raiseOSError(osLastError(), "GetClientRect for image capture")
-  let bounds: ScreenRect = (0, 0, int(rect.right) - int(rect.left),
-                            int(rect.bottom) - int(rect.top))
-  let pixelCount = checkedArea(bounds)
-
+proc captureBitmap(bounds: ScreenRect; pixelCount: int; source: HDC;
+                   draw: proc(destination: HDC)): RgbImage =
   var info: BITMAPINFO
   info.bmiHeader.biSize = DWORD(sizeof(BITMAPINFOHEADER))
   info.bmiHeader.biWidth = int32(bounds.width)
@@ -130,7 +120,7 @@ proc captureWindowClient*(window: HWND): RgbImage =
     raise newException(OSError, "CreateDIBSection returned no pixel buffer")
   zeroMem(bits, pixelCount * 4)
 
-  let dc = CreateCompatibleDC(0)
+  let dc = CreateCompatibleDC(source)
   if dc == 0:
     raiseOSError(osLastError(), "CreateCompatibleDC for image capture")
   defer: discard DeleteDC(dc)
@@ -139,9 +129,7 @@ proc captureWindowClient*(window: HWND): RgbImage =
     raiseOSError(osLastError(), "SelectObject for image capture")
   defer: discard SelectObject(dc, previous)
 
-  SetLastError(0)
-  if PrintWindow(window, dc, PW_CLIENTONLY) == 0:
-    raiseOSError(osLastError(), "PrintWindow for client image capture")
+  draw(dc)
   if GdiFlush() == 0:
     raiseOSError(osLastError(), "GdiFlush for image capture")
   # The live DIB owns exactly four bytes per pixel in this 32-bit format.
@@ -150,3 +138,74 @@ proc captureWindowClient*(window: HWND): RgbImage =
   for index in 0 ..< pixelCount:
     let byteOffset = index * 4
     result.colors[index] = (raw[byteOffset + 2], raw[byteOffset + 1], raw[byteOffset])
+
+proc captureWindowClient*(window: HWND): RgbImage =
+  ## Request the client pixels from an explicitly supplied, borrowed HWND.
+  ## The caller should verify the window identity before calling. PrintWindow
+  ## is synchronous and can block on the target. There is no caller-supplied
+  ## timeout. Unsupported, minimized, resized or hardware-rendered windows
+  ## can fail or return incomplete pixels. A native failure raises OSError.
+  if window == 0 or IsWindow(window) == 0:
+    raise newException(ValueError, "Expected a live window handle")
+  var rect: RECT
+  if GetClientRect(window, addr rect) == 0:
+    raiseOSError(osLastError(), "GetClientRect for image capture")
+  let bounds: ScreenRect = (0, 0, int(rect.right) - int(rect.left),
+                            int(rect.bottom) - int(rect.top))
+  captureBitmap(bounds, checkedArea(bounds), 0, proc(destination: HDC) =
+    SetLastError(0)
+    if PrintWindow(window, destination, PW_CLIENTONLY) == 0:
+      raiseOSError(osLastError(), "PrintWindow for client image capture")
+  )
+
+proc captureRegion(source: HDC; sourceX, sourceY: int32; bounds: ScreenRect;
+                   pixelCount: int): RgbImage =
+  captureBitmap(bounds, pixelCount, source, proc(destination: HDC) =
+    SetLastError(0)
+    if BitBlt(destination, 0, 0, int32(bounds.width), int32(bounds.height),
+              source, sourceX, sourceY, SRCCOPY) == 0:
+      let code = osLastError()
+      if int(code) != 0:
+        raiseOSError(code, "BitBlt for region image capture")
+      raise newException(OSError, "BitBlt failed for region image capture")
+  )
+
+proc captureScreenRegion*(bounds: ScreenRect): RgbImage =
+  ## Capture an explicit rectangle contained within a single reported monitor.
+  ## Coordinates follow the calling thread's DPI context. The image keeps the
+  ## signed screen origin. GDI copies visible pixels, including occlusion.
+  ## Layered and protected content may be missing or incomplete, and display
+  ## geometry can change during capture. Invalid bounds raise ValueError.
+  ## Capture operations can raise OSError.
+  let pixelCount = checkedArea(bounds)
+  when defined(nimahkImageTestSeam):
+    discard pixelCount
+    raise newException(AssertionDefect, "Image tests must use a memory DC")
+  else:
+    let right = bounds.x.int64 + bounds.width.int64
+    let bottom = bounds.y.int64 + bounds.height.int64
+    var contained = false
+    for monitor in listMonitors():
+      let rect = monitor.bounds
+      if bounds.x >= rect.x and bounds.y >= rect.y and
+          right <= rect.x.int64 + rect.width.int64 and
+          bottom <= rect.y.int64 + rect.height.int64:
+        contained = true
+        break
+    if not contained:
+      raise newException(ValueError, "Screen region must fit within one monitor")
+
+    SetLastError(0)
+    let screen = GetDC(0)
+    if screen == 0:
+      let code = osLastError()
+      if int(code) != 0:
+        raiseOSError(code, "GetDC for screen image capture")
+      raise newException(OSError, "GetDC failed for screen image capture")
+    defer: discard ReleaseDC(0, screen)
+    captureRegion(screen, int32(bounds.x), int32(bounds.y), bounds, pixelCount)
+
+when defined(nimahkImageTestSeam):
+  proc captureImageRegionInDcForTest*(source: HDC; sourceX, sourceY: int32;
+                                      bounds: ScreenRect): RgbImage =
+    captureRegion(source, sourceX, sourceY, bounds, checkedArea(bounds))
